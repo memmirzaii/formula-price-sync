@@ -43,21 +43,14 @@
             <file>includes/Integrations/index.php</file>
             <file>includes/API/index.php</file>
             <file>includes/API/Providers/index.php</file>
-            <file>includes/Licensing/index.php</file>
             <file>includes/Helpers/index.php</file>
             <file>includes/Queue/index.php</file>
             <file>includes/Core/index.php</file>
         </exclude>
         <report>
-            <html>
-                <directory>coverage/html</directory>
-            </html>
-            <text>
-                <file>coverage/coverage.txt</file>
-            </text>
-            <cobertura>
-                <directory>coverage/cobertura.xml</directory>
-            </cobertura>
+            <html outputDirectory="coverage/html"/>
+            <text outputFile="coverage/coverage.txt"/>
+            <cobertura outputFile="coverage/cobertura.xml"/>
         </report>
     </coverage>
 </phpunit>

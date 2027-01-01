@@ -51,7 +51,7 @@ class Cache_Purger {
 
 		// Additional popular plugins (bonus – keeps Iranian stores clean).
 		if ( function_exists( 'wp_cache_clear_cache' ) ) {
-			wp_cache_clear_cache(); // WP Super Cache
+				wp_cache_clear_cache(); // WP Super Cache.
 		}
 
 		if ( function_exists( 'fastly_purge_all' ) ) {

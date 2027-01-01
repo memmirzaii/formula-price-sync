@@ -13,12 +13,27 @@
  * - Accessible color contrast and touch targets
  */
 
-/* ── Design Tokens & Premium Color Palette ──────────────────────── */
-:root {
+/* ── Plugin-scoped font and design tokens ───────────────────────── */
+@font-face {
+    font-family: "Tanha FD";
+    src: url("../fonts/tanha/Tanha-FD.woff2") format("woff2"),
+         url("../fonts/tanha/Tanha-FD.woff") format("woff");
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+}
+
+/* Tokens are available only to plugin-owned roots/components. */
+.fps-admin-wrap,
+.fps-card,
+.fps-col-wrapper,
+[class^="fps-"],
+[class*=" fps-"],
+.woocommerce_options_panel {
     /* === Premium Color System === */
     /* Primary - Sophisticated Amber/Gold for premium feel */
-    --fps-color-primary:          #d97706;   /* amber-600 */
-    --fps-color-primary-dark:     #b45309;   /* amber-700 */
+    --fps-color-primary:          #b45309;   /* amber-700; 5.02:1 with white text */
+    --fps-color-primary-dark:     #92400e;   /* amber-800 */
     --fps-color-primary-light:    #fef3c7;   /* amber-100 */
     --fps-color-primary-lighter:  #fffbeb;   /* amber-50 */
     
@@ -34,13 +49,13 @@
     --fps-color-text-light:       #94a3b8;   /* slate-400 */
     
     /* Status Colors */
-    --fps-color-success:          #059669;   /* emerald-600 */
+    --fps-color-success:          #047857;   /* emerald-700; 5.48:1 with white text */
     --fps-color-success-light:    #d1fae5;   /* emerald-100 */
-    --fps-color-warning:          #d97706;   /* amber-600 (same as primary) */
+    --fps-color-warning:          #92400e;   /* amber-800; 6.37:1 on amber-100 */
     --fps-color-warning-light:    #fef3c7;   /* amber-100 */
-    --fps-color-error:            #dc2626;   /* red-600 */
-    --fps-color-error-light:      #fef2f2;   /* red-100 */
-    --fps-color-info:             #2563eb;   /* blue-600 */
+    --fps-color-error:            #b91c1c;   /* red-700; 5.91:1 on red-50 */
+    --fps-color-error-light:      #fef2f2;   /* red-50 */
+    --fps-color-info:             #1d4ed8;   /* blue-700; 5.49:1 on blue-100 */
     --fps-color-info-light:       #dbeafe;   /* blue-100 */
     
     /* Interactive States */
@@ -103,7 +118,7 @@
     --fsp-space-24:               96px;
     
     /* === Typography System === */
-    --fps-font-sans:              "Tahoma", "Segoe UI", "Arial", sans-serif;
+    --fps-font-sans:              "Tanha FD", "Tahoma", "Segoe UI", "Arial", sans-serif;
     --fps-font-mono:              "Courier New", monospace;
     
     --fps-text-xs:                0.75rem;   /* 12px */
@@ -152,7 +167,12 @@
 
 /* Dark Mode Support - Automatic based on system preference */
 @media (prefers-color-scheme: dark) {
-    :root {
+    .fps-admin-wrap,
+    .fps-card,
+    .fps-col-wrapper,
+    [class^="fps-"],
+    [class*=" fps-"],
+    .woocommerce_options_panel {
         /* Dark Mode Colors */
         --fps-color-background:   #0f172a;   /* slate-900 */
         --fps-color-surface:      #1e293b;   /* slate-800 */
@@ -182,7 +202,11 @@
 }
 
 /* Optional class-based dark mode (for future toggle implementation) */
-.dark-mode {
+.fps-admin-wrap.dark-mode,
+.fps-admin-wrap .dark-mode,
+.fps-card.dark-mode,
+.fps-col-wrapper.dark-mode,
+.woocommerce_options_panel.dark-mode {
     --fps-color-background:   #0f172a;
     --fps-color-surface:      #1e293b;
     --fps-color-surface-variant: #334155;
@@ -216,8 +240,17 @@
     background-color: var(--fps-color-background);
     min-height: 100vh;
     line-height: var(--fps-leading-relaxed);
+    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+}
+
+.fps-card,
+.fps-col-wrapper,
+[class^="fps-"],
+[class*=" fps-"],
+.woocommerce_options_panel [class*="fps-"] {
+    font-family: var(--fps-font-sans, "Tanha FD", "Tahoma", "Segoe UI", "Arial", sans-serif);
 }
 
 /* Ensure proper RTL handling for specific elements */
@@ -538,12 +571,12 @@
     background-color: var(--fps-color-surface);
 }
 
-.fps-toggle-switch:disabled {
+.fps-toggle-switch input:disabled + .fps-toggle-slider {
     opacity: 0.5;
     cursor: not-allowed;
 }
 
-.fps-toggle-switch:disabled .fps-toggle-slider {
+.fps-toggle-switch input:disabled + .fps-toggle-slider {
     background-color: var(--fps-color-border);
 }
 
@@ -1100,7 +1133,7 @@
     .fps-dashboard-grid-2,
     .fps-dashboard-grid-3,
     .fps-dashboard-grid-4 {
-        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
     }
     
     .fps-page-header {
@@ -1115,6 +1148,12 @@
 }
 
 @media (max-width: 640px) {
+    .fps-dashboard-grid-2,
+    .fps-dashboard-grid-3,
+    .fps-dashboard-grid-4 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .fps-unit-switcher {
         flex-direction: column;
     }
@@ -1167,48 +1206,115 @@
 }
 
 /* ── Focus Enhancements for Accessibility ────────────────────── */
-*:focus-visible {
-    outline: 2px solid var(--fps-color-primary);
+.fps-admin-wrap :focus-visible,
+.fps-card :focus-visible,
+.fps-col-wrapper :focus-visible,
+[class^="fps-"]:focus-visible,
+[class^="fps-"] :focus-visible,
+[class*=" fps-"]:focus-visible,
+[class*=" fps-"] :focus-visible,
+.woocommerce_options_panel [class*="fps-"]:focus-visible,
+.woocommerce_options_panel [class*="fps-"] :focus-visible {
+    outline: 3px solid var(--fps-color-primary-dark, #b45309);
     outline-offset: 2px;
 }
 
-/* Override for specific elements to prevent double outlines */
-.fps-form-field input:focus-visible,
+/* Match the specificity of focused field rules so keyboard focus stays visible. */
+.fps-form-field input[type="text"]:focus-visible,
+.fps-form-field input[type="number"]:focus-visible,
+.fps-form-field input[type="url"]:focus-visible,
+.fps-form-field input[type="email"]:focus-visible,
+.fps-form-field input[type="password"]:focus-visible,
 .fps-form-field select:focus-visible,
 .fps-form-field textarea:focus-visible,
-.fps-toggle-switch:focus-visible,
+.fps-toggle-switch input:focus-visible + .fps-toggle-slider,
 .fps-unit-btn:focus-visible,
 .fps-btn:focus-visible {
-    outline: 2px solid var(--fps-color-primary);
+    outline: 3px solid var(--fps-color-primary-dark, #b45309);
     outline-offset: 2px;
     box-shadow: 
-        0 0 0 3px rgba(217, 119, 6, 0.25),
+        0 0 0 3px rgba(180, 83, 9, 0.25),
         var(--fps-shadow-xs) inset;
 }
 
 /* ── Scrollbar Styling (WebKit) ──────────────────────────────── */
-::-webkit-scrollbar {
+.fps-admin-wrap::-webkit-scrollbar,
+.fps-admin-wrap *::-webkit-scrollbar,
+.fps-card::-webkit-scrollbar,
+.fps-card *::-webkit-scrollbar,
+.fps-col-wrapper::-webkit-scrollbar,
+.fps-col-wrapper *::-webkit-scrollbar,
+[class^="fps-"]::-webkit-scrollbar,
+[class^="fps-"] *::-webkit-scrollbar,
+[class*=" fps-"]::-webkit-scrollbar,
+[class*=" fps-"] *::-webkit-scrollbar,
+.woocommerce_options_panel [class*="fps-"]::-webkit-scrollbar,
+.woocommerce_options_panel [class*="fps-"] *::-webkit-scrollbar {
     width: 8px;
     height: 8px;
 }
 
-::-webkit-scrollbar-track {
+.fps-admin-wrap::-webkit-scrollbar-track,
+.fps-admin-wrap *::-webkit-scrollbar-track,
+.fps-card::-webkit-scrollbar-track,
+.fps-card *::-webkit-scrollbar-track,
+.fps-col-wrapper::-webkit-scrollbar-track,
+.fps-col-wrapper *::-webkit-scrollbar-track,
+[class^="fps-"]::-webkit-scrollbar-track,
+[class^="fps-"] *::-webkit-scrollbar-track,
+[class*=" fps-"]::-webkit-scrollbar-track,
+[class*=" fps-"] *::-webkit-scrollbar-track,
+.woocommerce_options_panel [class*="fps-"]::-webkit-scrollbar-track,
+.woocommerce_options_panel [class*="fps-"] *::-webkit-scrollbar-track {
     background: var(--fps-color-surface-variant);
     border-radius: var(--fps-radius-full);
 }
 
-::-webkit-scrollbar-thumb {
+.fps-admin-wrap::-webkit-scrollbar-thumb,
+.fps-admin-wrap *::-webkit-scrollbar-thumb,
+.fps-card::-webkit-scrollbar-thumb,
+.fps-card *::-webkit-scrollbar-thumb,
+.fps-col-wrapper::-webkit-scrollbar-thumb,
+.fps-col-wrapper *::-webkit-scrollbar-thumb,
+[class^="fps-"]::-webkit-scrollbar-thumb,
+[class^="fps-"] *::-webkit-scrollbar-thumb,
+[class*=" fps-"]::-webkit-scrollbar-thumb,
+[class*=" fps-"] *::-webkit-scrollbar-thumb,
+.woocommerce_options_panel [class*="fps-"]::-webkit-scrollbar-thumb,
+.woocommerce_options_panel [class*="fps-"] *::-webkit-scrollbar-thumb {
     background: var(--fps-color-text-light);
     border-radius: var(--fps-radius-full);
     border: 2px solid var(--fps-color-surface);
 }
 
-::-webkit-scrollbar-thumb:hover {
+.fps-admin-wrap::-webkit-scrollbar-thumb:hover,
+.fps-admin-wrap *::-webkit-scrollbar-thumb:hover,
+.fps-card::-webkit-scrollbar-thumb:hover,
+.fps-card *::-webkit-scrollbar-thumb:hover,
+.fps-col-wrapper::-webkit-scrollbar-thumb:hover,
+.fps-col-wrapper *::-webkit-scrollbar-thumb:hover,
+[class^="fps-"]::-webkit-scrollbar-thumb:hover,
+[class^="fps-"] *::-webkit-scrollbar-thumb:hover,
+[class*=" fps-"]::-webkit-scrollbar-thumb:hover,
+[class*=" fps-"] *::-webkit-scrollbar-thumb:hover,
+.woocommerce_options_panel [class*="fps-"]::-webkit-scrollbar-thumb:hover,
+.woocommerce_options_panel [class*="fps-"] *::-webkit-scrollbar-thumb:hover {
     background: var(--fps-color-text-muted);
 }
 
-/* Firefox */
-* {
+/* Firefox: keep scrollbar changes within plugin-owned areas. */
+.fps-admin-wrap,
+.fps-admin-wrap *,
+.fps-card,
+.fps-card *,
+.fps-col-wrapper,
+.fps-col-wrapper *,
+[class^="fps-"],
+[class^="fps-"] *,
+[class*=" fps-"],
+[class*=" fps-"] *,
+.woocommerce_options_panel [class*="fps-"],
+.woocommerce_options_panel [class*="fps-"] * {
     scrollbar-width: thin;
     scrollbar-color: var(--fps-color-text-light) var(--fps-color-surface-variant);
 }
@@ -1303,11 +1409,6 @@
     direction: ltr; /* Keep numbers LTR for readability */
 }
 
-/* ── Final Touch - Smooth Scrolling ─────────────────────────── */
-html {
-    scroll-behavior: smooth;
-}
-
 /* ── Accessibility Enhancements ──────────────────────────────── */
 /* Ensure sufficient contrast ratios */
 .fps-btn-primary,
@@ -1326,7 +1427,12 @@ html {
 
 /* Reduce motion preference */
 @media (prefers-reduced-motion: reduce) {
-    * {
+    .fps-admin-wrap *,
+    .fps-card *,
+    .fps-col-wrapper *,
+    [class^="fps-"] *,
+    [class*=" fps-"] *,
+    .woocommerce_options_panel [class*="fps-"] {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;

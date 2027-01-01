@@ -15,9 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Logger {
 
-	const OPTION_ENABLED     = 'fps_log_enabled';
-	const OPTION_LEVEL      = 'fps_log_level';
-	const OPTION_RETENTION  = 'fps_log_retention_days';
+	const OPTION_ENABLED   = 'fps_log_enabled';
+	const OPTION_LEVEL     = 'fps_log_level';
+	const OPTION_RETENTION = 'fps_log_retention_days';
 
 	const LEVEL_DEBUG   = 'debug';
 	const LEVEL_INFO    = 'info';
@@ -47,9 +47,9 @@ class Logger {
 	}
 
 	private function load_settings(): void {
-		$options    = get_option( 'fps_options', array() );
+		$options       = get_option( 'fps_options', array() );
 		$this->enabled = $this->is_logging_enabled();
-		$this->level  = isset( $options['log_level'] ) ? $options['log_level'] : self::LEVEL_INFO;
+		$this->level   = isset( $options['log_level'] ) ? $options['log_level'] : self::LEVEL_INFO;
 
 		$this->levels_order = array(
 			self::LEVEL_DEBUG   => 0,
@@ -133,7 +133,7 @@ class Logger {
 			'level'     => $level,
 			'timestamp' => $timestamp,
 			'message'   => $message,
-			'context'  => $context,
+			'context'   => $context,
 			'text'      => $text,
 		);
 	}
@@ -178,13 +178,13 @@ class Logger {
 
 		if ( ! is_array( $log ) ) {
 			return array(
-				'total'     => 0,
-				'debug'     => 0,
-				'info'      => 0,
-				'warning'   => 0,
-				'error'     => 0,
-				'oldest'    => null,
-				'newest'    => null,
+				'total'   => 0,
+				'debug'   => 0,
+				'info'    => 0,
+				'warning' => 0,
+				'error'   => 0,
+				'oldest'  => null,
+				'newest'  => null,
 			);
 		}
 

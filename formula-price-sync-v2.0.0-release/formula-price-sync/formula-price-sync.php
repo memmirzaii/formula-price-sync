@@ -8,10 +8,10 @@
  * Author URI:  https://webgraphx.ir
  * Text Domain: formula-price-sync
  * Domain Path: /languages
- * Requires at least: 5.8
- * Requires PHP: 7.4
- * WC requires at least: 5.0
- * WC tested up to: 9.0
+ * Requires at least: 6.8
+ * Requires PHP: 8.4
+ * WC requires at least: 10.4
+ * WC tested up to: 10.4.0
  * License:     GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  *
@@ -72,23 +72,20 @@ function fps_init() {
 		return;
 	}
 
-	// Admin UI always available (license form reachable even if invalid).
+	// Admin UI is always available.
 	\FormulaPriceSync\Admin\Admin_Menu::init();
+	// Register widget submenus after their RateMatic parent menu.
+	\FormulaPriceSync\Widgets\Module::init();
 	\FormulaPriceSync\Admin\Settings_API::init();
 	\FormulaPriceSync\Admin\Ajax_Handler::init();
 	\FormulaPriceSync\Admin\Product_Columns::init();
+	\FormulaPriceSync\Admin\Quick_Edit::init();
 	\FormulaPriceSync\Core\Logger::init();
 	\FormulaPriceSync\Core\Logger::register_settings();
 	\FormulaPriceSync\Core\Cron_Manager::init();
 	\FormulaPriceSync\Core\Cron_Manager::register_option();
 	\FormulaPriceSync\Integrations\Notifier::init();
 
-	add_action( 'admin_notices', array( '\FormulaPriceSync\Licensing\Zhaket_Guard', 'maybe_show_license_notice' ) );
-
-	if ( \FormulaPriceSync\Licensing\Zhaket_Guard::should_block() ) {
-		\FormulaPriceSync\Core\DB_Installer::maybe_upgrade();
-		return;
-	}
 
 	\FormulaPriceSync\Admin\Metaboxes::init();
 	\FormulaPriceSync\Queue\Action_Scheduler_Handler::init();

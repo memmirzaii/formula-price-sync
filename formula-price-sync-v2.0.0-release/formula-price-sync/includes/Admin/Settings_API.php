@@ -16,6 +16,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Registers and renders Formula Price Sync settings.
+ */
 class Settings_API {
 
 	const OPTION_NAME = 'fps_options';
@@ -27,18 +30,17 @@ class Settings_API {
 	 */
 	public static function get_defaults(): array {
 		return array(
-			'currency_api'            => 'tgju',
-			'custom_rate'             => '',
-			'rate_divisor'            => 1,
-			'display_unit'            => 2,
-			'show_formula_column'     => true,
-			'show_formula_column_simple'  => true,
+			'currency_api'                 => 'tgju',
+			'custom_rate'                  => '',
+			'rate_divisor'                 => 1,
+			'display_unit'                 => 2,
+			'show_formula_column'          => true,
+			'show_formula_column_simple'   => true,
 			'show_formula_column_variable' => true,
-			'auto_update'             => true,
-			'update_schedule'         => 'hourly',
-			'license_key'             => '',
-			'log_enabled'             => false,
-			'log_level'               => Logger::LEVEL_INFO,
+			'auto_update'                  => true,
+			'update_schedule'              => 'hourly',
+			'log_enabled'                  => false,
+			'log_level'                    => Logger::LEVEL_INFO,
 		);
 	}
 
@@ -95,6 +97,7 @@ class Settings_API {
 			'fps_section_rates',
 			array(
 				'name'        => 'fps_options[custom_rate]',
+				'aria_label'  => esc_html__( 'نرخ دلخواه (ریال)', 'formula-price-sync' ),
 				'placeholder' => 'مثلاً 58000',
 				'desc'        => esc_html__( 'فقط در صورت انتخاب «نرخ دلخواه» استفاده می‌شود.', 'formula-price-sync' ),
 			)
@@ -132,7 +135,10 @@ class Settings_API {
 			array( self::class, 'checkbox_field_cb' ),
 			'formula-price-sync',
 			'fps_section_display',
-			array( 'name' => 'fps_options[show_formula_column]', 'label' => esc_html__( 'فعال', 'formula-price-sync' ) )
+			array(
+				'name'  => 'fps_options[show_formula_column]',
+				'label' => esc_html__( 'فعال', 'formula-price-sync' ),
+			)
 		);
 
 		add_settings_field(
@@ -141,7 +147,10 @@ class Settings_API {
 			array( self::class, 'checkbox_field_cb' ),
 			'formula-price-sync',
 			'fps_section_display',
-			array( 'name' => 'fps_options[show_formula_column_simple]', 'label' => esc_html__( 'فعال', 'formula-price-sync' ) )
+			array(
+				'name'  => 'fps_options[show_formula_column_simple]',
+				'label' => esc_html__( 'فعال', 'formula-price-sync' ),
+			)
 		);
 
 		add_settings_field(
@@ -150,7 +159,10 @@ class Settings_API {
 			array( self::class, 'checkbox_field_cb' ),
 			'formula-price-sync',
 			'fps_section_display',
-			array( 'name' => 'fps_options[show_formula_column_variable]', 'label' => esc_html__( 'فعال', 'formula-price-sync' ) )
+			array(
+				'name'  => 'fps_options[show_formula_column_variable]',
+				'label' => esc_html__( 'فعال', 'formula-price-sync' ),
+			)
 		);
 
 		// Schedule section.
@@ -167,7 +179,10 @@ class Settings_API {
 			array( self::class, 'checkbox_field_cb' ),
 			'formula-price-sync',
 			'fps_section_schedule',
-			array( 'name' => 'fps_options[auto_update]', 'label' => esc_html__( 'فعال', 'formula-price-sync' ) )
+			array(
+				'name'  => 'fps_options[auto_update]',
+				'label' => esc_html__( 'فعال', 'formula-price-sync' ),
+			)
 		);
 
 		add_settings_field(
@@ -176,23 +191,6 @@ class Settings_API {
 			array( self::class, 'schedule_field_cb' ),
 			'formula-price-sync',
 			'fps_section_schedule',
-			array()
-		);
-
-		// License section.
-		add_settings_section(
-			'fps_section_license',
-			esc_html__( 'لایسنس', 'formula-price-sync' ),
-			array( self::class, 'section_license_cb' ),
-			'formula-price-sync'
-		);
-
-		add_settings_field(
-			'fps_license_key',
-			esc_html__( 'کلید لایسنس', 'formula-price-sync' ),
-			array( self::class, 'license_field_cb' ),
-			'formula-price-sync',
-			'fps_section_license',
 			array()
 		);
 
@@ -206,11 +204,14 @@ class Settings_API {
 
 		add_settings_field(
 			'fps_log_enabled',
-		 esc_html__( 'لاگ‌گیری فعال باشد', 'formula-price-sync' ),
+			esc_html__( 'لاگ‌گیری فعال باشد', 'formula-price-sync' ),
 			array( self::class, 'checkbox_field_cb' ),
 			'formula-price-sync',
 			'fps_section_logging',
-			array( 'name' => 'fps_options[log_enabled]', 'label' => esc_html__( 'فعال', 'formula-price-sync' ) )
+			array(
+				'name'  => 'fps_options[log_enabled]',
+				'label' => esc_html__( 'فعال', 'formula-price-sync' ),
+			)
 		);
 
 		add_settings_field(
@@ -236,69 +237,65 @@ class Settings_API {
 		$defaults = self::get_defaults();
 		$clean    = array();
 
-		$clean['currency_api']            = isset( $input['currency_api'] ) ? sanitize_text_field( $input['currency_api'] ) : $defaults['currency_api'];
-		$clean['custom_rate']             = isset( $input['custom_rate'] ) ? sanitize_text_field( $input['custom_rate'] ) : '';
-		$clean['rate_divisor']            = isset( $input['rate_divisor'] ) ? (float) $input['rate_divisor'] : $defaults['rate_divisor'];
+		$clean['currency_api'] = isset( $input['currency_api'] ) ? sanitize_text_field( $input['currency_api'] ) : $defaults['currency_api'];
+		$clean['custom_rate']  = isset( $input['custom_rate'] ) ? sanitize_text_field( $input['custom_rate'] ) : '';
+		$clean['rate_divisor'] = isset( $input['rate_divisor'] ) ? (float) $input['rate_divisor'] : $defaults['rate_divisor'];
 		if ( 10 !== $clean['rate_divisor'] ) {
 			$clean['rate_divisor'] = 1;
 		}
-		$clean['display_unit']            = isset( $input['display_unit'] ) ? absint( $input['display_unit'] ) : $defaults['display_unit'];
-		$clean['show_formula_column']         = isset( $input['show_formula_column'] ) ? (bool) $input['show_formula_column'] : $defaults['show_formula_column'];
-		$clean['show_formula_column_simple']    = isset( $input['show_formula_column_simple'] ) ? (bool) $input['show_formula_column_simple'] : $defaults['show_formula_column_simple'];
-		$clean['show_formula_column_variable']  = isset( $input['show_formula_column_variable'] ) ? (bool) $input['show_formula_column_variable'] : $defaults['show_formula_column_variable'];
-		$clean['auto_update']             = isset( $input['auto_update'] ) ? (bool) $input['auto_update'] : $defaults['auto_update'];
-		$clean['update_schedule']         = isset( $input['update_schedule'] ) ? sanitize_text_field( $input['update_schedule'] ) : $defaults['update_schedule'];
-		$clean['license_key']             = isset( $input['license_key'] ) ? sanitize_text_field( $input['license_key'] ) : '';
-		$clean['log_enabled']             = isset( $input['log_enabled'] ) ? (bool) $input['log_enabled'] : $defaults['log_enabled'];
-		$clean['log_level']               = isset( $input['log_level'] ) ? sanitize_text_field( $input['log_level'] ) : $defaults['log_level'];
+		$clean['display_unit']                 = isset( $input['display_unit'] ) ? absint( $input['display_unit'] ) : $defaults['display_unit'];
+		$clean['show_formula_column']          = isset( $input['show_formula_column'] ) ? (bool) $input['show_formula_column'] : $defaults['show_formula_column'];
+		$clean['show_formula_column_simple']   = isset( $input['show_formula_column_simple'] ) ? (bool) $input['show_formula_column_simple'] : $defaults['show_formula_column_simple'];
+		$clean['show_formula_column_variable'] = isset( $input['show_formula_column_variable'] ) ? (bool) $input['show_formula_column_variable'] : $defaults['show_formula_column_variable'];
+		$clean['auto_update']                  = isset( $input['auto_update'] ) ? (bool) $input['auto_update'] : $defaults['auto_update'];
+		$clean['update_schedule']              = isset( $input['update_schedule'] ) ? sanitize_text_field( $input['update_schedule'] ) : $defaults['update_schedule'];
+		$clean['log_enabled']                  = isset( $input['log_enabled'] ) ? (bool) $input['log_enabled'] : $defaults['log_enabled'];
+		$clean['log_level']                    = isset( $input['log_level'] ) ? sanitize_text_field( $input['log_level'] ) : $defaults['log_level'];
 
 		return $clean;
 	}
 
-	/* ============ Section callbacks ============ */
+	/** Section callbacks. */
 
+	/** Render the rates section description. */
 	public static function section_rates_cb() {
-		echo '<p class="fps-desc">' . esc_html__( 'منبع نرخ ارز را انتخاب کنید. در صورت نیاز نرخ دلخواه را به ریال وارد کنید.', 'formula-price-sync' ) . '</p>';
+		echo '<p class="fps-desc">' . esc_html__( 'منبع دریافت نرخ را انتخاب کنید. اگر «نرخ دلخواه» را برگزیدید، مقدار را به ریال وارد کنید؛ منابع دیگر این مقدار را نادیده می‌گیرند.', 'formula-price-sync' ) . '</p>';
 	}
 
+	/** Render the display section description. */
 	public static function section_display_cb() {
-		echo '<p class="fps-desc">' . esc_html__( 'نحوه نمایش قیمت‌ها در مدیریت و ستون‌های لیست محصولات.', 'formula-price-sync' ) . '</p>';
+		echo '<p class="fps-desc">' . esc_html__( 'واحد اصلی نمایش را انتخاب کنید؛ ریال و تومان هم‌زمان نشان داده می‌شوند و مبلغ ذخیره‌شده همیشه ریال می‌ماند.', 'formula-price-sync' ) . '</p>';
 	}
 
+	/** Render the schedule section description. */
 	public static function section_schedule_cb() {
-		echo '<p class="fps-desc">' . esc_html__( 'بروزرسانی خودکار نرخ‌های ارز بر اساس زمان‌بندی انتخاب‌شده.', 'formula-price-sync' ) . '</p>';
+		echo '<p class="fps-desc">' . esc_html__( 'برای تعیین بازه دریافت خودکار نرخ، ساعتی، دو بار در روز یا روزانه را انتخاب کنید؛ برای توقف دریافت خودکار، گزینه «فعال» را خاموش کنید.', 'formula-price-sync' ) . '</p>';
 	}
 
-	public static function section_license_cb() {
-		echo '<p class="fps-desc">' . esc_html__( 'کلید لایسنس را برای فعال‌سازی ویژگی‌های پیشرفته وارد کنید.', 'formula-price-sync' ) . '</p>';
-	}
-
+	/** Render the logging section description. */
 	public static function section_logging_cb() {
-		echo '<p class="fps-desc">' . esc_html__( 'لاگ‌گیری سیستمی برای دیباگ و پایش مشکلات. در محصولات تولیدی توصیه می‌شود غیرعالی باشد.', 'formula-price-sync' ) . '</p>';
+		echo '<p class="fps-desc">' . esc_html__( 'برای عیب‌یابی، ثبت گزارش را فعال کنید؛ در محیط تولید سطح «خطا» را انتخاب کنید تا فقط خطاها ثبت شوند.', 'formula-price-sync' ) . '</p>';
 	}
 
 	/* ============ Field callbacks ============ */
 
 	public static function radio_field_cb( array $args ) {
 		$options = get_option( self::OPTION_NAME, self::get_defaults() );
-		$checked = checked( $options['currency_api'], $args['value'], false );
-		printf(
-			'<label class="fps-radio-label"><input type="radio" name="%s" value="%s" %s> %s</label>',
-			esc_attr( $args['name'] ),
-			esc_attr( $args['value'] ),
-			$checked,
-			esc_html( $args['label'] )
-		);
+		printf( '<label class="fps-radio-label"><input type="radio" name="%s" value="%s"', esc_attr( $args['name'] ), esc_attr( $args['value'] ) );
+		checked( $options['currency_api'], $args['value'] );
+		echo '> ' . esc_html( $args['label'] ) . '</label>';
 	}
 
 	public static function text_field_cb( array $args ) {
 		$options = get_option( self::OPTION_NAME, self::get_defaults() );
 		$value   = isset( $options[ str_replace( 'fps_options[', '', str_replace( ']', '', $args['name'] ) ) ] ) ? $options[ str_replace( 'fps_options[', '', str_replace( ']', '', $args['name'] ) ) ] : '';
+		$label   = isset( $args['aria_label'] ) ? ' aria-label="' . esc_attr( $args['aria_label'] ) . '"' : '';
 		printf(
-			'<input type="text" name="%s" value="%s" placeholder="%s" class="regular-text">',
+			'<input type="text" name="%s" value="%s" placeholder="%s" class="regular-text"%s>',
 			esc_attr( $args['name'] ),
 			esc_attr( $value ),
-			esc_attr( $args['placeholder'] )
+			esc_attr( $args['placeholder'] ),
+			$label
 		);
 		if ( ! empty( $args['desc'] ) ) {
 			echo '<p class="fps-desc">' . esc_html( $args['desc'] ) . '</p>';
@@ -308,43 +305,37 @@ class Settings_API {
 	public static function checkbox_field_cb( array $args ) {
 		$options = get_option( self::OPTION_NAME, self::get_defaults() );
 		$key     = str_replace( 'fps_options[', '', str_replace( ']', '', $args['name'] ) );
-		$checked = checked( ! empty( $options[ $key ] ), true, false );
-		printf(
-			'<label class="fps-checkbox-label"><input type="checkbox" name="%s" value="1" %s> %s</label>',
-			esc_attr( $args['name'] ),
-			$checked,
-			esc_html( $args['label'] )
-		);
+		printf( '<label class="fps-checkbox-label"><input type="checkbox" name="%s" value="1"', esc_attr( $args['name'] ) );
+		checked( ! empty( $options[ $key ] ), true );
+		echo '> ' . esc_html( $args['label'] ) . '</label>';
 	}
 
 	public static function schedule_field_cb( array $args ) {
 		$options = get_option( self::OPTION_NAME, self::get_defaults() );
 		$choices = array(
-			'hourly'   => esc_html__( 'ساعتی', 'formula-price-sync' ),
+			'hourly'     => esc_html__( 'ساعتی', 'formula-price-sync' ),
 			'twicedaily' => esc_html__( 'دو بار در روز', 'formula-price-sync' ),
-			'daily'    => esc_html__( 'روزانه', 'formula-price-sync' ),
+			'daily'      => esc_html__( 'روزانه', 'formula-price-sync' ),
 		);
-		echo '<select name="fps_options[update_schedule]">';
+		echo '<select name="fps_options[update_schedule]" aria-label="' . esc_attr__( 'زمان‌بندی بروزرسانی', 'formula-price-sync' ) . '">';
 		foreach ( $choices as $val => $label ) {
-			$sel = selected( $options['update_schedule'], $val, false );
-			echo '<option value="' . esc_attr( $val ) . '"' . $sel . '>' . esc_html( $label ) . '</option>';
+			echo '<option value="' . esc_attr( $val ) . '"';
+			selected( $options['update_schedule'], $val );
+			echo '>' . esc_html( $label ) . '</option>';
 		}
 		echo '</select>';
 	}
 
-	public static function license_field_cb( array $args ) {
-		$options = get_option( self::OPTION_NAME, self::get_defaults() );
-		echo '<input type="text" name="fps_options[license_key]" value="' . esc_attr( $options['license_key'] ) . '" class="large-text" placeholder="کلید لایسنس">';
-		echo '<p class="fps-desc">' . esc_html__( 'کلید لایسنس را از سایت فروشنده دریافت کنید.', 'formula-price-sync' ) . '</p>';
-	}
-
 	/**
 	 * Log level field — radio buttons for debug/info/warning/error.
+	 *
+	 * @param array $args Field arguments.
+	 * @return void
 	 */
 	public static function log_level_field_cb( array $args ) {
 		$options = get_option( self::OPTION_NAME, self::get_defaults() );
 		$current = isset( $options['log_level'] ) ? $options['log_level'] : Logger::LEVEL_INFO;
-		$levels = array(
+		$levels  = array(
 			Logger::LEVEL_DEBUG   => esc_html__( 'دیباگ', 'formula-price-sync' ),
 			Logger::LEVEL_INFO    => esc_html__( 'اطلاعات', 'formula-price-sync' ),
 			Logger::LEVEL_WARNING => esc_html__( 'هشدار', 'formula-price-sync' ),
@@ -355,7 +346,7 @@ class Settings_API {
 		<?php foreach ( $levels as $value => $label ) : ?>
 			<label class="fps-radio-label">
 				<input type="radio" name="fps_options[log_level]" value="<?php echo esc_attr( $value ); ?>" <?php checked( $current, $value ); ?>>
-				<?php echo $label; ?>
+				<?php echo esc_html( $label ); ?>
 			</label>
 		<?php endforeach; ?>
 		</fieldset>
@@ -366,13 +357,14 @@ class Settings_API {
 	/**
 	 * Display unit field — pill buttons with AJAX save.
 	 *
-	 * @param array $args
+	 * @param array $args Field arguments.
+	 * @return void
 	 */
 	public static function display_unit_field_cb( array $args ) {
-		$options    = get_option( self::OPTION_NAME, self::get_defaults() );
-		$current    = isset( $options['display_unit'] ) ? absint( $options['display_unit'] ) : 2;
-		$nonce      = wp_create_nonce( 'fps_display_unit' );
-		$ajax_url   = admin_url( 'admin-ajax.php' );
+		$options  = get_option( self::OPTION_NAME, self::get_defaults() );
+		$current  = isset( $options['display_unit'] ) ? absint( $options['display_unit'] ) : 2;
+		$nonce    = wp_create_nonce( 'fps_display_unit' );
+		$ajax_url = admin_url( 'admin-ajax.php' );
 		?>
 		<div class="fps-unit-switcher" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-ajax-url="<?php echo esc_url( $ajax_url ); ?>">
 			<button type="button" class="fps-unit-btn <?php echo 1 === $current ? 'active' : ''; ?>" data-unit="1">
@@ -421,7 +413,8 @@ class Settings_API {
 	/**
 	 * Rate divisor field (storage unit) — radio 1 or 10.
 	 *
-	 * @param array $args
+	 * @param array $args Field arguments.
+	 * @return void
 	 */
 	public static function rate_divisor_field_cb( array $args ) {
 		$options = get_option( self::OPTION_NAME, self::get_defaults() );
@@ -441,18 +434,20 @@ class Settings_API {
 
 	/* ============ Menu page ============ */
 
+		/** Register the plugin's top-level admin page. */
 	public static function add_menu_page() {
 		add_menu_page(
 			esc_html__( 'تنظیمات فرمول قیمت', 'formula-price-sync' ),
 			esc_html__( 'فرمول قیمت', 'formula-price-sync' ),
 			'manage_woocommerce',
-			'formula-price-sync',
+			'fps-settings-api',
 			array( self::class, 'render_page' ),
 			'dashicons-calculator',
 			56
 		);
 	}
 
+	/** Render the plugin settings page. */
 	public static function render_page() {
 		$options = get_option( self::OPTION_NAME, self::get_defaults() );
 		?>
@@ -519,30 +514,35 @@ class Settings_API {
 		wp_enqueue_style( 'fps-admin', FPS_URL . 'assets/css/admin.css', array(), FPS_VERSION );
 		wp_enqueue_script( 'fps-admin', FPS_URL . 'assets/js/admin-app.js', array( 'jquery' ), FPS_VERSION, true );
 
-		$options = get_option( self::OPTION_NAME, self::get_defaults() );
-		$rate    = API_Manager::get_rate();
-		wp_localize_script( 'fps-admin', 'fpsData', array(
-			'ajaxurl'          => admin_url( 'admin-ajax.php' ),
-			'nonce'            => wp_create_nonce( 'fps_nonce' ),
-			'rate'             => $rate,
-			'rate_divisor'     => (float) $options['rate_divisor'],
-			'display_unit'     => (int) $options['display_unit'],
-			'currency_api'     => $options['currency_api'],
-			'custom_rate'      => $options['custom_rate'],
-			'show_simple'      => (bool) $options['show_formula_column_simple'],
-			'show_variable'    => (bool) $options['show_formula_column_variable'],
-			'strings'          => array(
-				'calculating' => esc_html__( 'در حال محاسبه...', 'formula-price-sync' ),
-				'error'       => esc_html__( 'خطا', 'formula-price-sync' ),
-				'success'     => esc_html__( 'موفقیت', 'formula-price-sync' ),
-				'rial'        => esc_html__( 'ریال', 'formula-price-sync' ),
-				'toman'       => esc_html__( 'تومان', 'formula-price-sync' ),
-			),
-		) );
+			$options = get_option( self::OPTION_NAME, self::get_defaults() );
+			$rate    = self::get_primary_rate();
+			wp_localize_script(
+				'fps-admin',
+				'fpsData',
+				array(
+					'ajaxurl'       => admin_url( 'admin-ajax.php' ),
+					'nonce'         => wp_create_nonce( 'fps_nonce' ),
+					'rate'          => $rate,
+					'rate_divisor'  => (float) $options['rate_divisor'],
+					'display_unit'  => (int) $options['display_unit'],
+					'currency_api'  => $options['currency_api'],
+					'custom_rate'   => $options['custom_rate'],
+					'show_simple'   => (bool) $options['show_formula_column_simple'],
+					'show_variable' => (bool) $options['show_formula_column_variable'],
+					'strings'       => array(
+						'calculating' => esc_html__( 'در حال محاسبه...', 'formula-price-sync' ),
+						'error'       => esc_html__( 'خطا', 'formula-price-sync' ),
+						'success'     => esc_html__( 'موفقیت', 'formula-price-sync' ),
+						'rial'        => esc_html__( 'ریال', 'formula-price-sync' ),
+						'toman'       => esc_html__( 'تومان', 'formula-price-sync' ),
+					),
+				)
+			);
 	}
 
 	/* ============ AJAX Handlers ============ */
 
+	/** Save the selected display unit over AJAX. */
 	public static function ajax_save_display_unit() {
 		check_ajax_referer( 'fps_display_unit', 'nonce' );
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
@@ -552,29 +552,31 @@ class Settings_API {
 		if ( ! in_array( $unit, array( 1, 2 ), true ) ) {
 			wp_send_json_error( array( 'message' => esc_html__( 'مقدار نامعتبر.', 'formula-price-sync' ) ) );
 		}
-		$options = get_option( self::OPTION_NAME, self::get_defaults() );
+		$options                 = get_option( self::OPTION_NAME, self::get_defaults() );
 		$options['display_unit'] = $unit;
 		update_option( self::OPTION_NAME, $options );
 		wp_send_json_success( array( 'display_unit' => $unit ) );
 	}
 
+	/** Save the product-column visibility setting over AJAX. */
 	public static function ajax_save_show_column() {
 		check_ajax_referer( 'fps_nonce', 'nonce' );
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			wp_send_json_error( array( 'message' => esc_html__( 'دسترسی ندارید.', 'formula-price-sync' ) ) );
 		}
-		$key   = isset( $_POST['key'] ) ? sanitize_text_field( $_POST['key'] ) : '';
-		$value = isset( $_POST['value'] ) ? (bool) $_POST['value'] : false;
+		$key     = isset( $_POST['key'] ) ? sanitize_text_field( wp_unslash( $_POST['key'] ) ) : '';
+		$value   = isset( $_POST['value'] ) ? (bool) sanitize_text_field( wp_unslash( $_POST['value'] ) ) : false;
 		$allowed = array( 'show_formula_column_simple', 'show_formula_column_variable' );
 		if ( ! in_array( $key, $allowed, true ) ) {
 			wp_send_json_error( array( 'message' => esc_html__( 'کلید نامعتبر.', 'formula-price-sync' ) ) );
 		}
-		$options = get_option( self::OPTION_NAME, self::get_defaults() );
+		$options         = get_option( self::OPTION_NAME, self::get_defaults() );
 		$options[ $key ] = $value;
 		update_option( self::OPTION_NAME, $options );
 		wp_send_json_success( array( $key => $value ) );
 	}
 
+	/** Refresh rates and return the latest values over AJAX. */
 	public static function ajax_refresh_rates() {
 		check_ajax_referer( 'fps_nonce', 'nonce' );
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
@@ -584,12 +586,14 @@ class Settings_API {
 		if ( is_wp_error( $rate ) ) {
 			wp_send_json_error( array( 'message' => $rate->get_error_message() ) );
 		}
-		wp_send_json_success( array(
-			'rate'     => $rate,
-			'formatted'=> Formatter::format_price( $rate ),
-			'source'   => API_Manager::get_last_source(),
-			'updated'  => API_Manager::get_last_updated(),
-		) );
+		wp_send_json_success(
+			array(
+				'rate'      => $rate,
+				'formatted' => Formatter::format_price( $rate ),
+				'source'    => API_Manager::get_last_source(),
+				'updated'   => API_Manager::get_last_updated(),
+			)
+		);
 	}
 
 	/* ============ Helpers ============ */
@@ -635,9 +639,9 @@ class Settings_API {
 	 * @return string
 	 */
 	public static function format_for_display( float $rial_price ): string {
-		$unit        = self::get_display_unit();
-		$rial_fmt    = Formatter::format_price( $rial_price );
-		$toman_fmt   = Formatter::format_price( $rial_price / 10 );
+		$unit      = self::get_display_unit();
+		$rial_fmt  = Formatter::format_price( $rial_price );
+		$toman_fmt = Formatter::format_price( $rial_price / 10 );
 
 		if ( 1 === $unit ) {
 			// Rial is primary (highlighted).
@@ -661,13 +665,24 @@ class Settings_API {
 	}
 
 	/**
+	 * Get the cached primary USD rate for settings UI.
+	 *
+	 * @return float The primary USD rate, or zero when unavailable.
+	 */
+	private static function get_primary_rate(): float {
+		$rates = ( new API_Manager() )->get_rates();
+		$rate  = isset( $rates['usd'] ) && is_numeric( $rates['usd'] ) ? (float) $rates['usd'] : 0.0;
+		return is_finite( $rate ) && $rate > 0 ? $rate : 0.0;
+	}
+
+	/**
 	 * Render the legacy settings page form (called from Admin_Menu).
 	 *
 	 * @return void
 	 */
 	public static function render_settings_form() {
 		$options = get_option( self::OPTION_NAME, self::get_defaults() );
-		$rate    = API_Manager::get_rate();
+		$rate    = self::get_primary_rate();
 		?>
 		<div class="wrap fps-admin-wrap">
 			<div class="fps-page-header">
@@ -704,7 +719,7 @@ class Settings_API {
 	 */
 	public static function render_standalone_page(): void {
 		$options = get_option( self::OPTION_NAME, self::get_defaults() );
-		$rate    = API_Manager::get_rate();
+		$rate    = self::get_primary_rate();
 		?>
 		<div class="wrap fps-admin-wrap">
 			<div class="fps-page-header">

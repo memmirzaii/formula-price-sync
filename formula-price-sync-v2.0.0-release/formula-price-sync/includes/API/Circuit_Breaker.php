@@ -134,9 +134,12 @@ class Circuit_Breaker {
 	 */
 	private function log_error( string $message ): void {
 		$logger = \FormulaPriceSync\Core\Logger::get_instance();
-		$logger->error( $message, array(
-			'source' => 'circuit_breaker',
-		) );
+		$logger->error(
+			$message,
+			array(
+				'source' => 'circuit_breaker',
+			)
+		);
 
 		// Also store in a transient for admin visibility (last 5 errors).
 		$errors   = get_transient( 'fps_circuit_breaker_errors' );
@@ -145,7 +148,7 @@ class Circuit_Breaker {
 			'time'    => current_time( 'mysql' ),
 			'message' => $message,
 		);
-		$errors = array_slice( $errors, -5 );
+		$errors   = array_slice( $errors, -5 );
 		set_transient( 'fps_circuit_breaker_errors', $errors, DAY_IN_SECONDS );
 	}
 

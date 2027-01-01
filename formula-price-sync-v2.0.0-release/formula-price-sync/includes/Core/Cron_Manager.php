@@ -25,11 +25,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Cron_Manager {
 
-	const OPTION_KEY       = 'fps_cron_token';
-	const QUERY_VAR        = 'fps_action';
-	const QUERY_VALUE      = 'cron_sync';
-	const RATE_LIMIT_KEY   = 'fps_cron_rate_limit';
-	const RATE_LIMIT_SECS  = 300; // 5 minutes between cron runs.
+	const OPTION_KEY      = 'fps_cron_token';
+	const QUERY_VAR       = 'fps_action';
+	const QUERY_VALUE     = 'cron_sync';
+	const RATE_LIMIT_KEY  = 'fps_cron_rate_limit';
+	const RATE_LIMIT_SECS = 300; // 5 minutes between cron runs.
 
 	/**
 	 * Bootstrap hooks.
@@ -137,9 +137,12 @@ class Cron_Manager {
 		$rate = $api_manager->force_refresh();
 
 		if ( is_wp_error( $rate ) ) {
-			$logger->error( 'Rate fetch failed: ' . $rate->get_error_message(), array(
-				'source' => 'cron_manager',
-			) );
+			$logger->error(
+				'Rate fetch failed: ' . $rate->get_error_message(),
+				array(
+					'source' => 'cron_manager',
+				)
+			);
 			return new \WP_Error(
 				'fps_rate_fetch_failed',
 				$rate->get_error_message()
@@ -149,10 +152,13 @@ class Cron_Manager {
 		// Trigger the background queue.
 		$chunks = Action_Scheduler_Handler::on_rates_updated( 'scheduled' );
 
-		$logger->info( 'Sync complete. Chunks scheduled: ' . $chunks, array(
-			'source'  => 'cron_manager',
-			'chunks'  => $chunks,
-		) );
+		$logger->info(
+			'Sync complete. Chunks scheduled: ' . $chunks,
+			array(
+				'source' => 'cron_manager',
+				'chunks' => $chunks,
+			)
+		);
 
 		// Purge caches after sync.
 		Cache_Purger::purge_all();
@@ -247,7 +253,8 @@ class Cron_Manager {
 			value="<?php echo esc_attr( $token ); ?>"
 			class="regular-text"
 			placeholder="<?php esc_attr_e( 'یک توکن تصادفی وارد کنید (مثلاً aB3xK9mQ2)', 'formula-price-sync' ); ?>"
-			autocomplete="off">
+			autocomplete="off"
+			aria-label="<?php esc_attr_e( 'توکن امنیتی', 'formula-price-sync' ); ?>">
 		<p class="fps-desc">
 			<?php esc_html_e( 'از این توکن در URL کرون استفاده می‌شود. آن را امن نگه دارید.', 'formula-price-sync' ); ?>
 		</p>
@@ -262,7 +269,8 @@ class Cron_Manager {
 				);
 				?>
 			</p>
-		<?php endif;
+			<?php
+		endif;
 	}
 
 	/**
@@ -311,5 +319,4 @@ class Cron_Manager {
 	public static function generate_token(): string {
 		return bin2hex( random_bytes( 24 ) );
 	}
-
 }

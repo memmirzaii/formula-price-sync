@@ -1,0 +1,43 @@
+.fps-jalali-picker {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.65rem;
+	margin-block: 0.5rem;
+}
+
+.fps-history-calendar-field {
+	display: inline-flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	min-width: 6rem;
+	font-weight: 600;
+}
+
+.fps-history-calendar-field select {
+	min-height: 2.25rem;
+	min-width: 6rem;
+	padding: 0.25rem 0.5rem;
+}
+
+.fps-history-calendar-field select:focus-visible {
+	outline: 2px solid #135e96;
+	outline-offset: 2px;
+	box-shadow: 0 0 0 2px #fff;
+}
+
+.fps-history-calendar-field select:disabled {
+	cursor: not-allowed;
+	opacity: 0.65;
+}
+
+.fps-jalali-status {
+	flex-basis: 100%;
+	min-height: 1.5em;
+	color: #b32d2e;
+}
+
+.fps-history-fallback-date[hidden],
+.fps-history-calendar-field[hidden] {
+	display: none !important;
+}

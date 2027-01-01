@@ -37,9 +37,6 @@ msgstr ""
 msgid "به‌روزرسانی فوری همه قیمت‌ها"
 msgstr ""
 
-msgid "لایسنس با موفقیت فعال شد."
-msgstr ""
-
 msgid "نرخ‌های زنده"
 msgstr ""
 

@@ -8,7 +8,6 @@
 namespace FormulaPriceSync\Admin;
 
 use FormulaPriceSync\Queue\Action_Scheduler_Handler;
-use FormulaPriceSync\Licensing\Zhaket_Guard;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -60,22 +59,17 @@ class Ajax_Handler {
 		if ( ! self::check_rate_limit() ) {
 			wp_send_json_error( array( 'message' => __( 'تعداد درخواست‌ها بیش از حد مجاز است. ۳۰ ثانیه صبر کنید.', 'formula-price-sync' ) ), 429 );
 		}
-
-		if ( Zhaket_Guard::should_block() ) {
-			wp_send_json_error( array( 'message' => __( 'لایسنس فعال نیست.', 'formula-price-sync' ) ), 403 );
-		}
-
 		$filters = array();
 
 		if ( ! empty( $_POST['product_cats'] ) ) {
-			$cats = array_filter( array_map( 'absint', (array) $_POST['product_cats'] ) );
+			$cats = array_filter( array_map( 'absint', (array) wp_unslash( $_POST['product_cats'] ) ) );
 			if ( ! empty( $cats ) ) {
 				$filters['product_cats'] = array_values( $cats );
 			}
 		}
 
 		if ( ! empty( $_POST['product_tags'] ) ) {
-			$tags = array_filter( array_map( 'absint', (array) $_POST['product_tags'] ) );
+			$tags = array_filter( array_map( 'absint', (array) wp_unslash( $_POST['product_tags'] ) ) );
 			if ( ! empty( $tags ) ) {
 				$filters['product_tags'] = array_values( $tags );
 			}
@@ -109,16 +103,18 @@ class Ajax_Handler {
 
 		global $wpdb;
 		$table = $wpdb->prefix . 'fps_price_logs';
-		$limit = isset( $_POST['limit'] ) ? min( 50, max( 1, absint( $_POST['limit'] ) ) ) : 20;
+		$limit = isset( $_POST['limit'] ) ? min( 50, max( 1, absint( wp_unslash( $_POST['limit'] ) ) ) ) : 20;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$logs = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT l.*, p.post_title AS product_name
-				 FROM {$table} l
-				 LEFT JOIN {$wpdb->posts} p ON p.ID = l.product_id
+				'SELECT l.*, p.post_title AS product_name
+				 FROM %i l
+				 LEFT JOIN %i p ON p.ID = l.product_id
 				 ORDER BY l.created_at DESC
-				 LIMIT %d",
+				 LIMIT %d',
+				$table,
+				$wpdb->posts,
 				$limit
 			)
 		);

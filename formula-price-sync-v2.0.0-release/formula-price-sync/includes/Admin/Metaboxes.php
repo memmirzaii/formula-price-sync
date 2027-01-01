@@ -83,11 +83,11 @@ class Metaboxes {
 			'fps-admin-app',
 			'FPS',
 			array(
-				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'fps_admin_ajax' ),
+				'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+				'nonce'       => wp_create_nonce( 'fps_admin_ajax' ),
 				'displayUnit' => (int) Settings_API::get_display_unit(),
 				'rateDivisor' => (float) Settings_API::get_rate_divisor(),
-				'i18n'    => array(
+				'i18n'        => array(
 					'calculating'       => __( 'در حال محاسبه...', 'formula-price-sync' ),
 					'error'             => __( 'خطا در محاسبه', 'formula-price-sync' ),
 					'weight_label'      => __( 'وزن (گرم)', 'formula-price-sync' ),
@@ -248,7 +248,7 @@ class Metaboxes {
 				),
 				'desc_tip'          => true,
 				'description'       => __( 'فقط طلا: مالیات صرفاً روی (اجرت + سود) — هرگز روی ارزش خام طلا.', 'formula-price-sync' ),
-				'value'             => get_post_meta( $product_id, '_fps_tax_percent', true ) ?: '9',
+				'value'             => self::get_tax_percent_field_value( $product_id ),
 				'wrapper_class'     => 'fps-gold-only-field',
 			)
 		);
@@ -412,7 +412,7 @@ class Metaboxes {
 					'step' => '0.01',
 					'min'  => '0',
 				),
-				'value'             => get_post_meta( $variation_id, '_fps_tax_percent', true ) ?: '9',
+				'value'             => self::get_tax_percent_field_value( $variation_id ),
 				'wrapper_class'     => 'form-row form-row-first fps-gold-only-field',
 			)
 		);
@@ -505,11 +505,12 @@ class Metaboxes {
 			}
 		}
 
-		self::save_numeric_meta( $product_id, '_fps_base_foreign_price', '_fps_base_foreign_price' );
-		self::save_numeric_meta( $product_id, '_fps_wage_percent', '_fps_wage_percent' );
-		self::save_numeric_meta( $product_id, '_fps_profit_percent', '_fps_profit_percent' );
-		self::save_numeric_meta( $product_id, '_fps_tax_percent', '_fps_tax_percent' );
-		self::save_numeric_meta( $product_id, '_fps_fixed_fee', '_fps_fixed_fee' );
+		foreach ( array( '_fps_base_foreign_price', '_fps_wage_percent', '_fps_profit_percent', '_fps_tax_percent', '_fps_fixed_fee' ) as $meta_key ) {
+			if ( isset( $_POST[ $meta_key ] ) && is_scalar( $_POST[ $meta_key ] ) ) {
+				$value = sanitize_text_field( (string) wp_unslash( $_POST[ $meta_key ] ) );
+				self::save_numeric_meta( $product_id, $meta_key, $value );
+			}
+		}
 
 		if ( isset( $_POST['_fps_rounding_rule'] ) ) {
 			$rule = sanitize_text_field( wp_unslash( $_POST['_fps_rounding_rule'] ) );
@@ -565,11 +566,12 @@ class Metaboxes {
 			}
 		}
 
-		self::save_variation_numeric( $variation_id, $loop, '_fps_base_foreign_price' );
-		self::save_variation_numeric( $variation_id, $loop, '_fps_wage_percent' );
-		self::save_variation_numeric( $variation_id, $loop, '_fps_profit_percent' );
-		self::save_variation_numeric( $variation_id, $loop, '_fps_tax_percent' );
-		self::save_variation_numeric( $variation_id, $loop, '_fps_fixed_fee' );
+		foreach ( array( '_fps_base_foreign_price', '_fps_wage_percent', '_fps_profit_percent', '_fps_tax_percent', '_fps_fixed_fee' ) as $meta_key ) {
+			if ( isset( $_POST[ $meta_key ][ $loop ] ) && is_scalar( $_POST[ $meta_key ][ $loop ] ) ) {
+				$value = sanitize_text_field( (string) wp_unslash( $_POST[ $meta_key ][ $loop ] ) );
+				self::save_variation_numeric( $variation_id, $loop, $meta_key, $value );
+			}
+		}
 
 		if ( isset( $_POST['_fps_rounding_rule'][ $loop ] ) ) {
 			$rule = sanitize_text_field( wp_unslash( $_POST['_fps_rounding_rule'][ $loop ] ) );
@@ -590,37 +592,30 @@ class Metaboxes {
 	/**
 	 * @param int    $product_id Product ID.
 	 * @param string $meta_key   Meta key.
-	 * @param string $post_key   POST key.
+	 * @param mixed  $value      Unslashed scalar value from the nonce-verified save handler.
 	 * @return void
 	 */
-	private static function save_numeric_meta( int $product_id, string $meta_key, string $post_key ): void {
-		if ( ! isset( $_POST[ $post_key ] ) ) {
-			return;
+	private static function save_numeric_meta( int $product_id, string $meta_key, $value ): void {
+		$numeric_value = max( 0.0, floatval( $value ) );
+		if ( ! is_finite( $numeric_value ) ) {
+			$numeric_value = 0.0;
 		}
-		$value = floatval( wp_unslash( $_POST[ $post_key ] ) );
-		$value = max( 0.0, $value );
-		if ( ! is_finite( $value ) ) {
-			$value = 0.0;
-		}
-		update_post_meta( $product_id, $meta_key, $value );
+		update_post_meta( $product_id, $meta_key, $numeric_value );
 	}
 
 	/**
 	 * @param int    $variation_id Variation ID.
 	 * @param int    $loop         Loop.
 	 * @param string $meta_key     Meta key.
+	 * @param mixed  $value        Unslashed scalar value from the nonce-verified save handler.
 	 * @return void
 	 */
-	private static function save_variation_numeric( int $variation_id, int $loop, string $meta_key ): void {
-		if ( ! isset( $_POST[ $meta_key ][ $loop ] ) ) {
-			return;
+	private static function save_variation_numeric( int $variation_id, int $loop, string $meta_key, $value ): void {
+		$numeric_value = max( 0.0, floatval( $value ) );
+		if ( ! is_finite( $numeric_value ) ) {
+			$numeric_value = 0.0;
 		}
-		$value = floatval( wp_unslash( $_POST[ $meta_key ][ $loop ] ) );
-		$value = max( 0.0, $value );
-		if ( ! is_finite( $value ) ) {
-			$value = 0.0;
-		}
-		update_post_meta( $variation_id, $meta_key, $value );
+		update_post_meta( $variation_id, $meta_key, $numeric_value );
 	}
 
 	/**
@@ -646,5 +641,16 @@ class Metaboxes {
 			'usd' => __( 'دلار آمریکا (USD)', 'formula-price-sync' ),
 			'eur' => __( 'یورو (EUR)', 'formula-price-sync' ),
 		);
+	}
+
+	/**
+	 * Preserve a configured zero tax percentage while defaulting missing meta to 9%.
+	 *
+	 * @param int $object_id Product or variation ID.
+	 * @return string
+	 */
+	private static function get_tax_percent_field_value( int $object_id ): string {
+		$value = get_post_meta( $object_id, '_fps_tax_percent', true );
+		return '' === $value || false === $value || null === $value ? '9' : (string) $value;
 	}
 }

@@ -1,0 +1,103 @@
+.fps-rate-card,
+.fps-rates-table,
+.fps-smart-calculator {
+	box-sizing: border-box;
+	max-width: 100%;
+	padding: 1rem;
+	border: 1px solid #d8e0e8;
+	border-radius: 12px;
+	background: #fff;
+	color: #1d2733;
+	font-family: inherit;
+}
+
+.fps-rate-card__title,
+.fps-rates-table h3,
+.fps-smart-calculator h3 {
+	margin: 0 0 .75rem;
+	font-size: 1.05rem;
+	line-height: 1.5;
+}
+
+.fps-rate-card__value,
+.fps-smart-calculator__result {
+	display: block;
+	margin: .5rem 0;
+	font-size: clamp(1.2rem, 3vw, 1.75rem);
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.fps-rate-card__unit,
+.fps-rate-card__meta,
+.fps-rate-card__unavailable {
+	font-size: .9rem;
+	font-weight: 400;
+}
+
+.fps-rate-card__meta {
+	margin: .75rem 0 0;
+	color: #5c6875;
+}
+
+.fps-rates-table table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.fps-rates-table th,
+.fps-rates-table td {
+	padding: .55rem .65rem;
+	border-bottom: 1px solid #edf0f3;
+	text-align: start;
+}
+
+.fps-rates-table td {
+	font-variant-numeric: tabular-nums;
+}
+
+.fps-smart-calculator__form {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+	gap: .75rem;
+}
+
+.fps-smart-calculator__form label {
+	display: grid;
+	gap: .3rem;
+}
+
+.fps-smart-calculator__form input,
+.fps-smart-calculator__form select,
+.fps-smart-calculator__form button {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 2.6rem;
+	padding: .5rem .65rem;
+	border: 1px solid #b9c5d1;
+	border-radius: 6px;
+	font: inherit;
+}
+
+.fps-smart-calculator__form button {
+	align-self: end;
+	background: #1459a6;
+	border-color: #1459a6;
+	color: #fff;
+	cursor: pointer;
+}
+
+.fps-smart-calculator__error {
+	padding: .6rem .75rem;
+	border-inline-start: 3px solid #b42318;
+	background: #fff4f2;
+	color: #7a271a;
+}
+
+@media (max-width: 480px) {
+	.fps-rate-card,
+	.fps-rates-table,
+	.fps-smart-calculator {
+		padding: .75rem;
+	}
+}

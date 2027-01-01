@@ -9,7 +9,6 @@ namespace FormulaPriceSync\Admin;
 
 use FormulaPriceSync\API\API_Manager;
 use FormulaPriceSync\Queue\Action_Scheduler_Handler;
-use FormulaPriceSync\Licensing\Zhaket_Guard;
 use FormulaPriceSync\Helpers\Formatter;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -32,6 +31,7 @@ class Admin_Menu {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
 		add_action( 'admin_init', array( __CLASS__, 'handle_actions' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
+		add_action( 'wp_ajax_fps_export_history_csv', array( History_Page::class, 'ajax_export_history_csv' ) );
 	}
 
 	/**
@@ -56,6 +56,7 @@ class Admin_Menu {
 		add_submenu_page( self::MENU_SLUG, __( 'تاریخچه نرخ', 'formula-price-sync' ), __( 'تاریخچه نرخ', 'formula-price-sync' ), 'manage_woocommerce', 'fps-history', array( History_Page::class, 'render' ) );
 		add_submenu_page( self::MENU_SLUG, __( 'وضعیت سیستم', 'formula-price-sync' ), __( 'وضعیت سیستم', 'formula-price-sync' ), 'manage_woocommerce', 'fps-health', array( '\FormulaPriceSync\Admin\System_Health_Page', 'render' ) );
 		add_submenu_page( self::MENU_SLUG, __( 'تنظیمات', 'formula-price-sync' ), __( 'تنظیمات', 'formula-price-sync' ), 'manage_woocommerce', 'fps-settings', array( __CLASS__, 'render_settings_page' ) );
+		Smart_Calculator_Page::register_menu();
 	}
 
 	/**
@@ -65,8 +66,8 @@ class Admin_Menu {
 	 * @return void
 	 */
 	public static function enqueue_assets( string $hook ): void {
-		$is_fps = ( false !== strpos( $hook, 'formula-price-sync' ) || false !== strpos( $hook, 'fps-' ) );
-		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$is_fps     = ( false !== strpos( $hook, 'formula-price-sync' ) || false !== strpos( $hook, 'fps-' ) );
+		$screen     = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		$is_product = $screen && 'product' === $screen->id;
 
 		if ( ! $is_fps && ! $is_product ) {
@@ -79,18 +80,18 @@ class Admin_Menu {
 			'fps-admin-app',
 			'FPS',
 			array(
-				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'fps_admin_ajax' ),
+				'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+				'nonce'       => wp_create_nonce( 'fps_admin_ajax' ),
 				'displayUnit' => (int) Settings_API::get_display_unit(),
 				'rateDivisor' => (float) Settings_API::get_rate_divisor(),
 				'currencyApi' => Settings_API::get( 'currency_api', 'tgju' ),
-				'i18n'    => array(
-					'calculating'  => __( 'در حال محاسبه...', 'formula-price-sync' ),
-					'error'        => __( 'خطا در محاسبه', 'formula-price-sync' ),
-					'syncing'      => __( 'در حال همگام‌سازی...', 'formula-price-sync' ),
-					'syncDone'     => __( 'همگام‌سازی آغاز شد.', 'formula-price-sync' ),
-					'syncFail'     => __( 'خطا در همگام‌سازی', 'formula-price-sync' ),
-					'loadingLogs'  => __( 'در حال بارگذاری لاگ‌ها...', 'formula-price-sync' ),
+				'i18n'        => array(
+					'calculating' => __( 'در حال محاسبه...', 'formula-price-sync' ),
+					'error'       => __( 'خطا در محاسبه', 'formula-price-sync' ),
+					'syncing'     => __( 'در حال همگام‌سازی...', 'formula-price-sync' ),
+					'syncDone'    => __( 'همگام‌سازی آغاز شد.', 'formula-price-sync' ),
+					'syncFail'    => __( 'خطا در همگام‌سازی', 'formula-price-sync' ),
+					'loadingLogs' => __( 'در حال بارگذاری لاگ‌ها...', 'formula-price-sync' ),
 				),
 			)
 		);
@@ -113,7 +114,7 @@ class Admin_Menu {
 	}
 
 	/**
-	 * Handle classic form posts (license + legacy manual sync).
+	 * Handle classic manual sync form posts.
 	 *
 	 * @return void
 	 */
@@ -125,8 +126,6 @@ class Admin_Menu {
 		if ( isset( $_POST['fps_manual_sync'] ) && check_admin_referer( 'fps_manual_sync_action', 'fps_manual_sync_nonce' ) ) {
 			if ( ! self::check_rate_limit() ) {
 				add_settings_error( 'fps_messages', 'fps_rate_limit', __( 'تعداد درخواست‌ها بیش از حد مجاز است. ۳۰ ثانیه صبر کنید.', 'formula-price-sync' ), 'error' );
-			} elseif ( Zhaket_Guard::should_block() ) {
-				add_settings_error( 'fps_messages', 'fps_license_required', __( 'برای به‌روزرسانی قیمت‌ها ابتدا لایسنس را فعال کنید.', 'formula-price-sync' ), 'error' );
 			} else {
 				$chunks = Action_Scheduler_Handler::trigger_manual_sync();
 				add_settings_error(
@@ -140,17 +139,6 @@ class Admin_Menu {
 					'success'
 				);
 			}
-		}
-
-		if ( isset( $_POST['fps_activate_license'] ) && check_admin_referer( 'fps_license_action', 'fps_license_nonce' ) ) {
-			$key    = isset( $_POST['fps_license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['fps_license_key'] ) ) : '';
-			$result = Zhaket_Guard::activate( $key );
-			add_settings_error( 'fps_messages', 'fps_license_result', $result['message'], $result['success'] ? 'success' : 'error' );
-		}
-
-		if ( isset( $_POST['fps_deactivate_license'] ) && check_admin_referer( 'fps_license_action', 'fps_license_nonce' ) ) {
-			Zhaket_Guard::deactivate();
-			add_settings_error( 'fps_messages', 'fps_license_deactivated', __( 'لایسنس غیرفعال شد.', 'formula-price-sync' ), 'success' );
 		}
 	}
 
@@ -166,10 +154,9 @@ class Admin_Menu {
 
 		settings_errors( 'fps_messages' );
 
-		$api           = new API_Manager();
-		$rates         = $api->get_rates();
-		$source        = $api->get_current_source();
-		$license_valid = Zhaket_Guard::is_valid();
+		$api    = new API_Manager();
+		$rates  = $api->get_rates();
+		$source = $api->get_current_source();
 		?>
 		<div class="wrap fps-admin-wrap">
 			<div class="fps-page-header">
@@ -180,10 +167,6 @@ class Admin_Menu {
 				</div>
 				<h1><?php esc_html_e( 'طلا ارز پرو – داشبورد', 'formula-price-sync' ); ?></h1>
 			</div>
-
-			<?php if ( ! $license_valid ) : ?>
-				<?php echo self::render_license_warning(); ?>
-			<?php endif; ?>
 
 			<?php echo self::render_unit_switcher(); ?>
 
@@ -204,10 +187,6 @@ class Admin_Menu {
 						<?php submit_button( __( 'به‌روزرسانی فوری همه قیمت‌ها', 'formula-price-sync' ), 'primary', 'fps_manual_sync', false, array( 'class' => 'fps-btn fps-btn-primary' ) ); ?>
 					</form>
 					<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=fps-bulk' ) ); ?>"><?php esc_html_e( 'همگام‌سازی دسته‌ای (AJAX)', 'formula-price-sync' ); ?></a></p>
-				</div>
-				<div class="fps-card">
-					<h2 class="fps-card-title"><?php esc_html_e( 'لایسنس', 'formula-price-sync' ); ?></h2>
-					<?php self::render_license_form( $license_valid ); ?>
 				</div>
 			</div>
 			<div class="fps-card">
@@ -259,14 +238,14 @@ class Admin_Menu {
 			echo '<p class="fps-muted">' . esc_html__( 'نرخی دریافت نشده است.', 'formula-price-sync' ) . '</p>';
 			return;
 		}
-		$rows = array(
+		$rows       = array(
 			'usd'      => __( 'دلار (USD)', 'formula-price-sync' ),
 			'eur'      => __( 'یورو (EUR)', 'formula-price-sync' ),
 			'gold_18k' => __( 'طلا ۱۸ عیار (گرم)', 'formula-price-sync' ),
 			'gold_24k' => __( 'طلا ۲۴ عیار (گرم)', 'formula-price-sync' ),
 			'coin'     => __( 'سکه امامی', 'formula-price-sync' ),
 		);
-		$divisor   = (int) Settings_API::get( 'rate_divisor', 1 );
+		$divisor    = (int) Settings_API::get( 'rate_divisor', 1 );
 		$unit_label = ( 10 === $divisor )
 			? __( 'نرخ (تومان)', 'formula-price-sync' )
 			: __( 'نرخ (ریال)', 'formula-price-sync' );
@@ -307,7 +286,7 @@ class Admin_Menu {
 			'nobitex' => 'Nobitex',
 			'manual'  => 'دستی (Manual)',
 		);
-		$active = $source ?: 'unknown';
+		$active    = $source ?: 'unknown';
 		echo '<ul class="fps-provider-list">';
 		foreach ( $providers as $key => $label ) {
 			$class = ( $key === $active ) ? 'fps-active' : '';
@@ -321,53 +300,6 @@ class Admin_Menu {
 		if ( empty( $rates ) ) {
 			echo '<p class="fps-error">' . esc_html__( 'هیچ سرویسی پاسخ نداده است.', 'formula-price-sync' ) . '</p>';
 		}
-	}
-
-	/**
-	 * @param bool $is_valid Valid.
-	 * @return void
-	 */
-	private static function render_license_form( bool $is_valid ): void {
-		echo '<form method="post">';
-		wp_nonce_field( 'fps_license_action', 'fps_license_nonce' );
-		if ( $is_valid ) {
-			if ( Zhaket_Guard::is_trial() ) {
-				echo '<p class="fps-success"><strong>' . esc_html__( 'وضعیت: نسخه آزمایشی فعال', 'formula-price-sync' ) . '</strong><br>';
-				echo esc_html(
-					sprintf(
-						/* translators: %d: days left */
-						__( 'روز باقی‌مانده: %d', 'formula-price-sync' ),
-						Zhaket_Guard::trial_days_left()
-					)
-				);
-				echo '<br><code>' . esc_html( Zhaket_Guard::TRIAL_KEY ) . '</code></p>';
-			} else {
-				echo '<p class="fps-success">' . esc_html__( 'وضعیت: فعال', 'formula-price-sync' ) . '<br><code>' . esc_html( Zhaket_Guard::get_license_key( true ) ) . '</code></p>';
-			}
-			submit_button( __( 'غیرفعال‌سازی لایسنس', 'formula-price-sync' ), 'delete', 'fps_deactivate_license', false );
-		} else {
-			echo '<p class="description">' . esc_html__( 'برای تست، این کلید را وارد کنید:', 'formula-price-sync' ) . ' <code>FPS-TRIAL-2026-TEST</code></p>';
-			echo '<p><label for="fps_license_key">' . esc_html__( 'کلید لایسنس', 'formula-price-sync' ) . '</label><br>';
-			echo '<input type="text" name="fps_license_key" id="fps_license_key" class="regular-text" value="FPS-TRIAL-2026-TEST" placeholder="FPS-TRIAL-2026-TEST" /></p>';
-			submit_button( __( 'فعال‌سازی لایسنس آزمایشی', 'formula-price-sync' ), 'primary', 'fps_activate_license', false );
-		}
-		echo '</form>';
-	}
-
-	/**
-	 * Render the license warning banner.
-	 *
-	 * @return string
-	 */
-	private static function render_license_warning(): string {
-		ob_start();
-		?>
-		<div class="fps-notice fps-notice-warning" style="margin-bottom: var(--fps-gap-md);">
-			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" y2="17"></line></svg>
-			<span><?php esc_html_e( 'لایسنس فعال نیست. امکانات اصلی افزونه محدود شده‌اند.', 'formula-price-sync' ); ?></span>
-		</div>
-		<?php
-		return ob_get_clean();
 	}
 
 	/**

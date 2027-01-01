@@ -14,8 +14,6 @@ global $wpdb;
 // Delete options.
 $options = array(
 	'fps_db_version',
-	'fps_license_key',
-	'fps_license_status',
 	'fps_manual_rates',
 	'fps_last_accepted_rates',
 	'fps_navasan_api_key',
