@@ -23,8 +23,8 @@ class Product_Columns {
 	const CACHE_KEY = 'fps_product_formula_prices';
 	const CACHE_TTL = 300;
 
-	private static $rates_cache = null;
-	private static $meta_cache = array();
+	private static $rates_cache   = null;
+	private static $meta_cache    = array();
 	private static $options_cache = null;
 
 	public static function init(): void {
@@ -74,10 +74,13 @@ class Product_Columns {
 			$price = self::calculate_product_price( $post_id, $meta, $rates );
 		} catch ( \Throwable $e ) {
 			$logger = Logger::get_instance();
-			$logger->error( 'Failed to calculate product price', array(
-				'product_id' => $post_id,
-				'error'     => $e->getMessage(),
-			) );
+			$logger->error(
+				'Failed to calculate product price',
+				array(
+					'product_id' => $post_id,
+					'error'      => $e->getMessage(),
+				)
+			);
 			echo '<span class="fps-col-na">—</span>';
 			return;
 		}
@@ -89,13 +92,13 @@ class Product_Columns {
 
 		$formatted = Settings_API::format_for_display( $price );
 
-		$locked = $meta['_fps_price_locked'];
+		$locked       = $meta['_fps_price_locked'];
 		$status_class = ( 'yes' === $locked ) ? 'fps-pill-red' : 'fps-pill-green';
-		$status_text = ( 'yes' === $locked )
+		$status_text  = ( 'yes' === $locked )
 			? esc_html__( 'قفل‌شده', 'formula-price-sync' )
 			: esc_html__( 'فعال', 'formula-price-sync' );
 
-		$last_synced = ! empty( $meta['_fps_last_synced'] ) ? $meta['_fps_last_synced'] : '';
+		$last_synced         = ! empty( $meta['_fps_last_synced'] ) ? $meta['_fps_last_synced'] : '';
 		$last_synced_display = '';
 		if ( $last_synced ) {
 			$last_synced_display = ' | ' . esc_html__( 'آخرین همگام‌سازی:', 'formula-price-sync' ) . ' ' . self::format_time_persian( $last_synced );
@@ -103,12 +106,12 @@ class Product_Columns {
 
 		echo '<div class="fps-col-wrapper">';
 		echo '<div class="fps-col-price">' . esc_html( $formatted ) . '</div>';
-		echo '<div class="fps-col-status">' . Formatter::to_persian_num( wp_kses_post( $status_text ) ) . '</div>';
+		echo '<div class="fps-col-status">' . esc_html( Formatter::to_persian_num( $status_text ) ) . '</div>';
 		if ( 'yes' === $meta['_fps_enable'] && 'yes' !== $locked ) {
-			echo '<div class="fps-col-badge ' . esc_attr( $status_class ) . '">' . implode( ' ', array_map( 'sanitize_html_class', explode( ' ', $status_text) ) ) . '</div>';
+			echo '<div class="fps-col-badge ' . esc_attr( $status_class ) . '">' . esc_html( $status_text ) . '</div>';
 		}
 		if ( $last_synced_display ) {
-			echo '<div class="fps-col-synced">' . $last_synced_display . '</div>';
+			echo '<div class="fps-col-synced">' . esc_html( $last_synced_display ) . '</div>';
 		}
 		echo '</div>';
 	}
@@ -122,7 +125,7 @@ class Product_Columns {
 
 	private static function should_show_column( $product ): bool {
 		$options = self::get_options();
-		$type = $product->get_type();
+		$type    = $product->get_type();
 
 		if ( 'simple' === $type ) {
 			return (bool) ( $options['show_formula_column_simple'] ?? true );
@@ -157,7 +160,7 @@ class Product_Columns {
 
 		$meta = array();
 		foreach ( $keys as $key ) {
-			$value = get_post_meta( $product_id, $key, true );
+			$value        = get_post_meta( $product_id, $key, true );
 			$meta[ $key ] = $value;
 		}
 
@@ -177,8 +180,8 @@ class Product_Columns {
 		}
 
 		try {
-			$api                 = new API_Manager();
-			self::$rates_cache   = $api->get_rates();
+			$api               = new API_Manager();
+			self::$rates_cache = $api->get_rates();
 			set_transient( self::CACHE_KEY, self::$rates_cache, self::CACHE_TTL );
 		} catch ( \Throwable $e ) {
 			self::$rates_cache = array();

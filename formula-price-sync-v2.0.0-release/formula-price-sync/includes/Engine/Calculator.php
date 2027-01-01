@@ -121,7 +121,7 @@ class Calculator {
 		}
 
 		if ( ! is_finite( $raw_total ) || $raw_total < 0 ) {
-			$raw_total = 0.0;
+			$raw_total          = 0.0;
 			$breakdown['error'] = 'non_finite_total';
 		}
 
@@ -292,7 +292,7 @@ class Calculator {
 			// Fallback to standard gold guild formula.
 			$total = $raw_gold + $wage_amount + $profit_amount + $tax_amount + $fixed_fee;
 		} else {
-			$vars = array(
+			$vars  = array(
 				'weight'         => $weight,
 				'rate'           => $rate,
 				'wage_percent'   => $wage_percent,

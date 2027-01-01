@@ -53,6 +53,20 @@ class API_Manager {
 	const LOCK_TTL = 10;
 
 	/**
+	 * Return the supported rate provider identifiers and settings labels.
+	 *
+	 * @return array<string, string> Provider identifiers mapped to localized labels.
+	 */
+	public static function get_available_sources(): array {
+		return array(
+			'tgju'    => __( 'TGJU', 'formula-price-sync' ),
+			'navasan' => __( 'Navasan', 'formula-price-sync' ),
+			'nobitex' => __( 'Nobitex', 'formula-price-sync' ),
+			'manual'  => __( 'نرخ دلخواه', 'formula-price-sync' ),
+		);
+	}
+
+	/**
 	 * Circuit Breaker instance.
 	 *
 	 * @var Circuit_Breaker
@@ -140,7 +154,7 @@ class API_Manager {
 
 		foreach ( array( 'usd', 'eur', 'gold_18k', 'gold_24k', 'coin' ) as $key ) {
 			if ( isset( $rates[ $key ] ) && is_numeric( $rates[ $key ] ) ) {
-				$val = (float) $rates[ $key ] / $divisor;
+				$val           = (float) $rates[ $key ] / $divisor;
 				$rates[ $key ] = is_finite( $val ) ? $val : 0.0;
 			}
 		}

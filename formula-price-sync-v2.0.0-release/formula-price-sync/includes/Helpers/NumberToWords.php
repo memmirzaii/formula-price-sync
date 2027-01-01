@@ -82,13 +82,9 @@ class NumberToWords {
 				if ( $group < 1 ) {
 					continue;
 				}
-				$scale = $scales[ $count - 1 - $index ];
-				if ( 1 === $group && 'هزار' === $scale ) {
-					$parts[] = 'هزار';
-				} else {
-					$chunk   = self::three_digits_to_words( $group );
-					$parts[] = '' === $scale ? $chunk : $chunk . ' ' . $scale;
-				}
+				$scale   = $scales[ $count - 1 - $index ];
+				$chunk   = self::three_digits_to_words( $group );
+				$parts[] = '' === $scale ? $chunk : $chunk . ' ' . $scale;
 			}
 			$words = implode( ' و ', $parts );
 		}
@@ -112,10 +108,50 @@ class NumberToWords {
 	 * @return string
 	 */
 	private static function three_digits_to_words( int $number ): string {
-		$ones     = array( 1 => 'یک', 2 => 'دو', 3 => 'سه', 4 => 'چهار', 5 => 'پنج', 6 => 'شش', 7 => 'هفت', 8 => 'هشت', 9 => 'نه' );
-		$teens    = array( 10 => 'ده', 'یازده', 'دوازده', 'سیزده', 'چهارده', 'پانزده', 'شانزده', 'هفده', 'هجده', 'نوزده' );
-		$tens     = array( 2 => 'بیست', 'سی', 'چهل', 'پنجاه', 'شصت', 'هفتاد', 'هشتاد', 'نود' );
-		$hundreds = array( 1 => 'صد', 'دویست', 'سیصد', 'چهارصد', 'پانصد', 'ششصد', 'هفتصد', 'هشتصد', 'نهصد' );
+		$ones     = array(
+			1 => 'یک',
+			2 => 'دو',
+			3 => 'سه',
+			4 => 'چهار',
+			5 => 'پنج',
+			6 => 'شش',
+			7 => 'هفت',
+			8 => 'هشت',
+			9 => 'نه',
+		);
+		$teens    = array(
+			10 => 'ده',
+			'یازده',
+			'دوازده',
+			'سیزده',
+			'چهارده',
+			'پانزده',
+			'شانزده',
+			'هفده',
+			'هجده',
+			'نوزده',
+		);
+		$tens     = array(
+			2 => 'بیست',
+			'سی',
+			'چهل',
+			'پنجاه',
+			'شصت',
+			'هفتاد',
+			'هشتاد',
+			'نود',
+		);
+		$hundreds = array(
+			1 => 'صد',
+			'دویست',
+			'سیصد',
+			'چهارصد',
+			'پانصد',
+			'ششصد',
+			'هفتصد',
+			'هشتصد',
+			'نهصد',
+		);
 
 		$parts = array();
 		$h     = intdiv( $number, 100 );

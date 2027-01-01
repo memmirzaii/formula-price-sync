@@ -29,21 +29,22 @@ class Log_List_Page {
 		global $wpdb;
 
 		$per_page = 20;
-		$page     = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$page     = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$offset   = ( $page - 1 ) * $per_page;
 		$table    = $wpdb->prefix . 'fps_price_logs';
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+		$total = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$logs = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT l.*, p.post_title AS product_name
-				 FROM {$table} l
-				 LEFT JOIN {$wpdb->posts} p ON p.ID = l.product_id
+				'SELECT l.*, p.post_title AS product_name
+				 FROM %i l
+				 LEFT JOIN %i p ON p.ID = l.product_id
 				 ORDER BY l.created_at DESC
-				 LIMIT %d OFFSET %d",
+				 LIMIT %d OFFSET %d',
+				$table,
+				$wpdb->posts,
 				$per_page,
 				$offset
 			)

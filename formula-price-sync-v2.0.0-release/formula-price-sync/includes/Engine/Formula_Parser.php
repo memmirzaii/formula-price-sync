@@ -229,7 +229,7 @@ class Formula_Parser {
 				if ( empty( $stack ) ) {
 					return array();
 				}
-				array_pop( $stack ); // pop '('
+					array_pop( $stack ); // Pop '('.
 			}
 		}
 

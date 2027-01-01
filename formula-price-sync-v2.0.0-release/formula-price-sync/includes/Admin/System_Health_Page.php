@@ -11,7 +11,6 @@ use FormulaPriceSync\API\API_Manager;
 use FormulaPriceSync\API\Circuit_Breaker;
 use FormulaPriceSync\Core\Cron_Manager;
 use FormulaPriceSync\Core\Logger;
-use FormulaPriceSync\Licensing\Zhaket_Guard;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -20,8 +19,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Class System_Health_Page
  *
- * Displays a system health dashboard with license status,
- * sync info, Circuit Breaker state, cron token, provider
+ * Displays a system health dashboard with sync info,
+ * Circuit Breaker state, cron token, provider
  * connectivity, recent errors and environment versions.
  */
 class System_Health_Page {
@@ -110,7 +109,6 @@ class System_Health_Page {
 		ob_start();
 		?>
 		<div class="fps-grid fps-health-grid">
-			<?php self::render_license_card( $data['license'] ); ?>
 			<?php self::render_sync_card( $data['sync'] ); ?>
 			<?php self::render_circuit_breaker_card( $data['circuit_breaker'] ); ?>
 			<?php self::render_cron_card( $data['cron'] ); ?>
@@ -134,36 +132,17 @@ class System_Health_Page {
 		}
 
 		$data = array(
-			'license'        => self::get_license_data(),
-			'sync'           => self::get_sync_data(),
+			'sync'            => self::get_sync_data(),
 			'circuit_breaker' => self::get_circuit_breaker_data(),
-			'cron'           => self::get_cron_data(),
-			'providers'      => self::get_providers_data(),
-			'errors'         => self::get_errors_data(),
-			'environment'    => self::get_environment_data(),
+			'cron'            => self::get_cron_data(),
+			'providers'       => self::get_providers_data(),
+			'errors'          => self::get_errors_data(),
+			'environment'     => self::get_environment_data(),
 		);
 
 		set_transient( 'fps_health_cache', $data, self::CACHE_TTL );
 
 		return $data;
-	}
-
-	/**
-	 * Get license data.
-	 *
-	 * @return array
-	 */
-	private static function get_license_data(): array {
-		$valid  = Zhaket_Guard::is_valid();
-		$trial  = Zhaket_Guard::is_trial();
-		$key    = Zhaket_Guard::get_license_key( false );
-		$status = $valid ? ( $trial ? 'trial' : 'valid' ) : 'invalid';
-
-		return array(
-			'status'        => $status,
-			'key'           => $key,
-			'trial_days_left' => $trial ? Zhaket_Guard::trial_days_left() : 0,
-		);
 	}
 
 	/**
@@ -178,7 +157,7 @@ class System_Health_Page {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$last_row = $wpdb->get_row( "SELECT created_at, trigger_type FROM {$table} ORDER BY created_at DESC LIMIT 1", ARRAY_A );
 
-		$last_sync = $last_row ? $last_row['created_at'] : null;
+		$last_sync    = $last_row ? $last_row['created_at'] : null;
 		$last_trigger = $last_row ? $last_row['trigger_type'] : null;
 
 		$product_count = (int) get_transient( 'fps_health_product_count' );
@@ -210,7 +189,7 @@ class System_Health_Page {
 		$has_rates  = ! empty( $last_rates );
 
 		$errors = get_transient( 'fps_circuit_breaker_errors' );
-		$errors   = is_array( $errors ) ? $errors : array();
+		$errors = is_array( $errors ) ? $errors : array();
 
 		return array(
 			'has_rates'      => $has_rates,
@@ -225,7 +204,7 @@ class System_Health_Page {
 	 * @return array
 	 */
 	private static function get_cron_data(): array {
-		$token = Cron_Manager::get_token();
+		$token     = Cron_Manager::get_token();
 		$has_token = ! empty( $token );
 
 		$last_logged_sync = null;
@@ -267,8 +246,8 @@ class System_Health_Page {
 
 		$current_source = '';
 		try {
-			$api   = new API_Manager();
-			$rates = $api->get_rates();
+			$api            = new API_Manager();
+			$rates          = $api->get_rates();
 			$current_source = isset( $rates['source'] ) ? (string) $rates['source'] : '';
 		} catch ( \Exception $e ) {
 			$current_source = '';
@@ -291,7 +270,7 @@ class System_Health_Page {
 	 * @return array
 	 */
 	private static function get_errors_data(): array {
-		$logger = Logger::get_instance();
+		$logger  = Logger::get_instance();
 		$entries = $logger->get_entries( 10, Logger::LEVEL_ERROR );
 
 		$circuit_errors = get_transient( 'fps_circuit_breaker_errors' );
@@ -324,47 +303,13 @@ class System_Health_Page {
 	/* ============ Card Renderers ============ */
 
 	/**
-	 * Render license card.
-	 *
-	 * @param array $data License data.
-	 * @return void
-	 */
-	private static function render_license_card( array $data ): void {
-		$status_class = 'valid' === $data['status'] ? 'success' : ( 'trial' === $data['status'] ? 'warning' : 'error' );
-		$status_label = 'valid' === $data['status'] ? __( 'فعال', 'formula-price-sync' ) : ( 'trial' === $data['status'] ? __( 'آزمایشی', 'formula-price-sync' ) : __( 'غیرفعال', 'formula-price-sync' ) );
-		?>
-		<div class="fps-card">
-			<div class="fps-card-header">
-				<h2><?php esc_html_e( 'وضعیت لایسنس', 'formula-price-sync' ); ?></h2>
-				<span class="fps-pill fps-pill-<?php echo esc_attr( $status_class ); ?>"><?php echo esc_html( $status_label ); ?></span>
-			</div>
-			<p class="fps-desc">
-				<?php if ( 'trial' === $data['status'] ) : ?>
-					<?php
-					printf(
-						/* translators: %d: days left */
-						esc_html__( 'روز باقیمانده آزمایشی: %d', 'formula-price-sync' ),
-						absint( $data['trial_days_left'] )
-					);
-					?>
-				<?php elseif ( 'valid' === $data['status'] && ! empty( $data['key'] ) ) : ?>
-					<?php esc_html_e( 'کلید:', 'formula-price-sync' ); ?> <code><?php echo esc_html( $data['key'] ); ?></code>
-				<?php else : ?>
-					<?php esc_html_e( 'هیچ لایسنسی فعال نیست. از کلید FPS-TRIAL-2026-TEST برای تست استفاده کنید.', 'formula-price-sync' ); ?>
-				<?php endif; ?>
-			</p>
-		</div>
-		<?php
-	}
-
-	/**
 	 * Render last sync card.
 	 *
 	 * @param array $data Sync data.
 	 * @return void
 	 */
 	private static function render_sync_card( array $data ): void {
-		$last_sync = $data['last_sync'];
+		$last_sync     = $data['last_sync'];
 		$trigger_label = $data['last_trigger'] ? self::get_trigger_label( $data['last_trigger'] ) : '—';
 		?>
 		<div class="fps-card">

@@ -117,6 +117,7 @@ class Notifier {
 		echo '<input type="text" name="' . esc_attr( self::OPTION_TELEGRAM_BOT_TOKEN ) . '" ' .
 			'value="' . esc_attr( $token ) . '" ' .
 			'class="regular-text" ' .
+			'aria-label="' . esc_attr__( 'توکن ربات تلگرام', 'formula-price-sync' ) . '" ' .
 			'placeholder="' . esc_attr__( '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11', 'formula-price-sync' ) . '" ' .
 			'autocomplete="off">';
 		echo '<p class="fps-desc">' . esc_html__( 'توکن ربات تلگرام را از @BotFather دریافت کنید.', 'formula-price-sync' ) . '</p>';
@@ -127,6 +128,7 @@ class Notifier {
 		echo '<input type="text" name="' . esc_attr( self::OPTION_TELEGRAM_CHAT_ID ) . '" ' .
 			'value="' . esc_attr( $chat_id ) . '" ' .
 			'class="regular-text" ' .
+			'aria-label="' . esc_attr__( 'شناسه چت تلگرام', 'formula-price-sync' ) . '" ' .
 			'placeholder="' . esc_attr__( '123456789 یا @channel', 'formula-price-sync' ) . '" ' .
 			'autocomplete="off">';
 		echo '<p class="fps-desc">' . esc_html__( 'شناسه چت یا کانال تلگرامی که اعلان‌ها باید به آن فرستاده شوند.', 'formula-price-sync' ) . '</p>';
@@ -134,7 +136,7 @@ class Notifier {
 
 	public static function sms_provider_field_cb() {
 		$provider = get_option( self::OPTION_SMS_PROVIDER, 'kavenegar' );
-		echo '<select name="' . esc_attr( self::OPTION_SMS_PROVIDER ) . '">';
+		echo '<select name="' . esc_attr( self::OPTION_SMS_PROVIDER ) . '" aria-label="' . esc_attr__( 'پاراسیور پیامک', 'formula-price-sync' ) . '">';
 		echo '<option value="kavenegar"' . selected( $provider, 'kavenegar', false ) . '>' . esc_html__( 'کاوه‌نگار', 'formula-price-sync' ) . '</option>';
 		echo '<option value="farazsms"' . selected( $provider, 'farazsms', false ) . '>' . esc_html__( 'فرازاس‌ام‌اس', 'formula-price-sync' ) . '</option>';
 		echo '</select>';
@@ -146,6 +148,7 @@ class Notifier {
 		echo '<input type="text" name="' . esc_attr( self::OPTION_SMS_API_KEY ) . '" ' .
 			'value="' . esc_attr( $api_key ) . '" ' .
 			'class="regular-text" ' .
+			'aria-label="' . esc_attr__( 'کلید API پیامک', 'formula-price-sync' ) . '" ' .
 			'placeholder="' . esc_attr__( 'کلید API سرویس پیامک', 'formula-price-sync' ) . '" ' .
 			'autocomplete="off">';
 		echo '<p class="fps-desc">' . esc_html__( 'کلید API را از پنل سرویس پیامک خود دریافت کنید.', 'formula-price-sync' ) . '</p>';
@@ -156,6 +159,7 @@ class Notifier {
 		echo '<input type="text" name="' . esc_attr( self::OPTION_SMS_LINE_NUMBER ) . '" ' .
 			'value="' . esc_attr( $line_number ) . '" ' .
 			'class="regular-text" ' .
+			'aria-label="' . esc_attr__( 'شماره خط ارسال (فرازاس‌ام‌اس)', 'formula-price-sync' ) . '" ' .
 			'placeholder="' . esc_attr__( 'شماره خط ارسال (مثلاً 3000XXXX)', 'formula-price-sync' ) . '" ' .
 			'autocomplete="off">';
 		echo '<p class="fps-desc">' . esc_html__( 'فقط برای فرازاس‌ام‌اس مورد استفاده قرار می‌گیرد.', 'formula-price-sync' ) . '</p>';
@@ -166,6 +170,7 @@ class Notifier {
 		echo '<input type="text" name="' . esc_attr( self::OPTION_SMS_RECIPIENT ) . '" ' .
 			'value="' . esc_attr( $recipient ) . '" ' .
 			'class="regular-text" ' .
+			'aria-label="' . esc_attr__( 'شماره گیرنده پیامک', 'formula-price-sync' ) . '" ' .
 			'placeholder="' . esc_attr__( 'شماره موبایل مدیر (مثلاً 09123456789)', 'formula-price-sync' ) . '" ' .
 			'autocomplete="off">';
 		echo '<p class="fps-desc">' . esc_html__( 'شماره موبایلی که اعلان‌های SMS باید به آن فرستاده شوند.', 'formula-price-sync' ) . '</p>';
@@ -197,7 +202,7 @@ class Notifier {
 
 		$telegram_configured = ! empty( get_option( self::OPTION_TELEGRAM_BOT_TOKEN, '' ) )
 			&& ! empty( get_option( self::OPTION_TELEGRAM_CHAT_ID, '' ) );
-		$sms_configured = ! empty( get_option( self::OPTION_SMS_API_KEY, '' ) )
+		$sms_configured      = ! empty( get_option( self::OPTION_SMS_API_KEY, '' ) )
 			&& ! empty( get_option( self::OPTION_SMS_RECIPIENT, '' ) );
 
 		if ( ! $telegram_configured && ! $sms_configured ) {
@@ -228,10 +233,10 @@ class Notifier {
 	/**
 	 * Shared HTTP POST helper for Telegram / SMS gateways.
 	 *
-	 * @param string               $url     Request URL.
-	 * @param array|string         $body    Request body (array for form, string for JSON).
-	 * @param array                $headers Optional extra headers.
-	 * @param string               $error_prefix Prefix for WP_Error codes.
+	 * @param string       $url     Request URL.
+	 * @param array|string $body    Request body (array for form, string for JSON).
+	 * @param array        $headers Optional extra headers.
+	 * @param string       $error_prefix Prefix for WP_Error codes.
 	 * @return array|\WP_Error Decoded response body on success, WP_Error on failure.
 	 */
 	private static function dispatch_http_request( string $url, $body, array $headers = array(), string $error_prefix = 'fps_http' ) {

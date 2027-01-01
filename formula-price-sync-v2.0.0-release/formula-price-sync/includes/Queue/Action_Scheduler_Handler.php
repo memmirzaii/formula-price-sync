@@ -8,8 +8,9 @@
 namespace FormulaPriceSync\Queue;
 
 use FormulaPriceSync\API\API_Manager;
-use FormulaPriceSync\Engine\Calculator;
 use FormulaPriceSync\Core\Cache_Purger;
+use FormulaPriceSync\Core\Logger;
+use FormulaPriceSync\Engine\Calculator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -65,7 +66,7 @@ class Action_Scheduler_Handler {
 	 * background chunks of 50 IDs each.
 	 *
 	 * @param string $trigger_type How the update was triggered (scheduled|manual|api_webhook).
-	 * @param array  $filters      Optional. { product_cats: int[], product_tags: int[] }
+	 * @param array  $filters      Optional. { product_cats: int[], product_tags: int[] }.
 	 * @return int Number of scheduled chunks.
 	 */
 	public static function on_rates_updated( string $trigger_type = 'scheduled', array $filters = array() ): int {
@@ -128,22 +129,38 @@ class Action_Scheduler_Handler {
 			$source_type = 'gold_18k';
 		}
 
+		$currency_code = (string) get_post_meta( $product_id, '_fps_currency_code', true );
+		if ( '' === $currency_code ) {
+			$currency_code = 'usd';
+		}
+
 		// Resolve the correct rate for this source type.
-		$source_rate = self::resolve_rate( $source_type, $rates, (string) ( get_post_meta( $product_id, '_fps_currency_code', true ) ?: 'usd' ) );
+		$source_rate = self::resolve_rate( $source_type, $rates, $currency_code );
 		if ( $source_rate <= 0 ) {
+			Logger::get_instance()->warning(
+				'Price sync skipped: required source rate is unavailable.',
+				array(
+					'product_id'    => $product_id,
+					'reason'        => 'required_rate_unavailable',
+					'source_type'   => $source_type,
+					'currency_code' => $currency_code,
+				)
+			);
 			return false;
 		}
 
-		$meta_data = array(
+		$tax_percent   = get_post_meta( $product_id, '_fps_tax_percent', true );
+		$rounding_rule = get_post_meta( $product_id, '_fps_rounding_rule', true );
+		$meta_data     = array(
 			'source_type'        => $source_type,
-			'currency_code'      => (string) ( get_post_meta( $product_id, '_fps_currency_code', true ) ?: 'usd' ),
+			'currency_code'      => $currency_code,
 			'weight'             => (float) get_post_meta( $product_id, '_fps_base_foreign_price', true ),
 			'base_foreign_price' => (float) get_post_meta( $product_id, '_fps_base_foreign_price', true ),
 			'wage_percent'       => (float) get_post_meta( $product_id, '_fps_wage_percent', true ),
 			'profit_percent'     => (float) get_post_meta( $product_id, '_fps_profit_percent', true ),
-			'tax_percent'        => (float) get_post_meta( $product_id, '_fps_tax_percent', true ) ?: 9.0,
+			'tax_percent'        => is_numeric( $tax_percent ) ? (float) $tax_percent : Calculator::DEFAULT_TAX_PERCENT,
 			'fixed_fee'          => (float) get_post_meta( $product_id, '_fps_fixed_fee', true ),
-			'rounding_rule'      => get_post_meta( $product_id, '_fps_rounding_rule', true ) ?: 'none',
+			'rounding_rule'      => $rounding_rule ? $rounding_rule : 'none',
 			'custom_formula'     => (string) get_post_meta( $product_id, '_fps_custom_formula', true ),
 		);
 
@@ -160,25 +177,41 @@ class Action_Scheduler_Handler {
 			return false;
 		}
 
-		$old_price = (float) $product->get_price( 'edit' );
+		$old_price          = (float) $product->get_price( 'edit' );
+		$old_regular_price  = (string) $product->get_regular_price( 'edit' );
+		$current_price      = (string) $product->get_price( 'edit' );
+		$sale_price         = $product->get_sale_price( 'edit' );
+		$sale_price_present = '' !== $sale_price && null !== $sale_price;
+		$clear_sale_price   = $sale_price_present
+			&& ( ! is_numeric( $sale_price ) || (float) $sale_price <= 0 || (float) $sale_price >= $new_price );
 
-		// Only write if changed (avoid unnecessary DB writes + cache thrashing).
-		if ( (string) $product->get_regular_price( 'edit' ) === (string) $new_price
-			&& (string) $product->get_price( 'edit' ) === (string) $new_price ) {
+		if ( (string) $new_price !== $old_regular_price ) {
+			$product->set_regular_price( $new_price );
+		}
+
+		if ( $clear_sale_price ) {
+			$product->set_sale_price( '' );
+			$sale_price = '';
+		}
+
+		$target_price = $new_price;
+		if ( is_numeric( $sale_price ) && (float) $sale_price > 0 && (float) $sale_price < $new_price && $product->is_on_sale( 'edit' ) ) {
+			$target_price = (float) $sale_price;
+		}
+
+		// Skip the write only when regular, active, and sale-price state already match.
+		if ( (string) $new_price === $old_regular_price
+			&& (string) $target_price === $current_price
+			&& ! $clear_sale_price ) {
 			update_post_meta( $product_id, '_fps_last_synced', current_time( 'mysql' ) );
 			return false;
 		}
 
-		$product->set_regular_price( $new_price );
-		$product->set_price( $new_price );
+		$product->set_price( $target_price );
 
-		// Clear sale price if it was higher than new regular (safety).
-		$sale_price = $product->get_sale_price( 'edit' );
-		if ( '' !== $sale_price && null !== $sale_price && (float) $sale_price > $new_price ) {
-			$product->set_sale_price( '' );
+		if ( false === $product->save() ) {
+			return false;
 		}
-
-		$product->save();
 
 		update_post_meta( $product_id, '_fps_last_synced', current_time( 'mysql' ) );
 
@@ -197,10 +230,10 @@ class Action_Scheduler_Handler {
 		/**
 		 * Fires after a single product price has been updated.
 		 *
-		 * @param int   $product_id Product ID.
-		 * @param float $old_price  Previous price.
-		 * @param float $new_price  New price.
-		 * @param array $calculation Full calculation result.
+	 * @param int   $product_id Product ID.
+	 * @param float $old_price  Previous price.
+	 * @param float $new_price  New price.
+	 * @param array $calculation Full calculation result.
 		 */
 		do_action( 'fps_product_price_updated', $product_id, (float) $old_price, $new_price, $calculation );
 
@@ -212,44 +245,48 @@ class Action_Scheduler_Handler {
 	 *
 	 * @param string $source_type Source type key.
 	 * @param array  $rates       Rates array from API_Manager.
+	 * @param string $currency_code Currency code used for currency rates.
 	 * @return float
 	 */
 	private static function resolve_rate( string $source_type, array $rates, string $currency_code = 'usd' ): float {
 		switch ( $source_type ) {
 			case 'gold_18k':
-				return isset( $rates['gold_18k'] ) ? (float) $rates['gold_18k'] : 0.0;
+				return self::positive_finite_rate( $rates['gold_18k'] ?? null );
 
 			case 'gold_24k':
-				return isset( $rates['gold_24k'] ) ? (float) $rates['gold_24k'] : 0.0;
+				return self::positive_finite_rate( $rates['gold_24k'] ?? null );
 
 			case 'coin':
-				return isset( $rates['coin'] ) ? (float) $rates['coin'] : 0.0;
+				return self::positive_finite_rate( $rates['coin'] ?? null );
 
 			case 'currency':
-				$code = in_array( $currency_code, array( 'usd', 'eur' ), true ) ? $currency_code : 'usd';
-				if ( ! empty( $rates[ $code ] ) ) {
-					return (float) $rates[ $code ];
+				if ( ! in_array( $currency_code, array( 'usd', 'eur' ), true ) ) {
+					return 0.0;
 				}
-				// Fallback: the other currency if preferred is missing.
-				$alt = ( 'usd' === $code ) ? 'eur' : 'usd';
-				if ( ! empty( $rates[ $alt ] ) ) {
-					return (float) $rates[ $alt ];
-				}
-				return 0.0;
+				return self::positive_finite_rate( $rates[ $currency_code ] ?? null );
 
 			case 'custom_formula':
-				// Prefer gold_18k as default rate token for formulas.
-				if ( ! empty( $rates['gold_18k'] ) ) {
-					return (float) $rates['gold_18k'];
-				}
-				if ( ! empty( $rates['usd'] ) ) {
-					return (float) $rates['usd'];
-				}
-				return 0.0;
+				// Custom formulas use the same gold-rate basis as the calculator preview.
+				return self::positive_finite_rate( $rates['gold_18k'] ?? null );
 
 			default:
 				return 0.0;
 		}
+	}
+
+	/**
+	 * Validate a rate before it can be used in product-price calculations.
+	 *
+	 * @param mixed $rate Rate value supplied by a provider.
+	 * @return float Positive finite rate, or zero when invalid.
+	 */
+	private static function positive_finite_rate( $rate ): float {
+		if ( ! is_numeric( $rate ) ) {
+			return 0.0;
+		}
+
+		$numeric_rate = (float) $rate;
+		return is_finite( $numeric_rate ) && $numeric_rate > 0 ? $numeric_rate : 0.0;
 	}
 
 	/**
@@ -274,9 +311,9 @@ class Action_Scheduler_Handler {
 		$table = $wpdb->prefix . 'fps_price_logs';
 
 		// Determine if this is a variation.
-		$post_type     = get_post_type( $product_id );
-		$variation_id  = 0;
-		$parent_id     = $product_id;
+		$post_type    = get_post_type( $product_id );
+		$variation_id = 0;
+		$parent_id    = $product_id;
 
 		if ( 'product_variation' === $post_type ) {
 			$variation_id = $product_id;
@@ -319,7 +356,7 @@ class Action_Scheduler_Handler {
 		$categories = isset( $args['product_cats'] ) && is_array( $args['product_cats'] )
 			? array_filter( array_map( 'absint', $args['product_cats'] ) )
 			: array();
-		$tags = isset( $args['product_tags'] ) && is_array( $args['product_tags'] )
+		$tags       = isset( $args['product_tags'] ) && is_array( $args['product_tags'] )
 			? array_filter( array_map( 'absint', $args['product_tags'] ) )
 			: array();
 
@@ -404,37 +441,36 @@ class Action_Scheduler_Handler {
 		}
 
 		$product_id_list = array_keys( $product_ids );
-		$placeholders     = implode( ',', array_fill( 0, count( $product_id_list ), '%d' ) );
-
-		$clauses = array();
-		$params  = array();
-
+		$taxonomies      = array();
 		if ( ! empty( $categories ) ) {
-			$cat_placeholders = implode( ',', array_fill( 0, count( $categories ), '%d' ) );
-			$clauses[]        = "( tt.taxonomy = 'product_cat' AND tt.term_id IN ( $cat_placeholders ) )";
-			$params           = array_merge( $params, $categories );
+			$taxonomies[] = 'product_cat';
 		}
-
 		if ( ! empty( $tags ) ) {
-			$tag_placeholders = implode( ',', array_fill( 0, count( $tags ), '%d' ) );
-			$clauses[]        = "( tt.taxonomy = 'product_tag' AND tt.term_id IN ( $tag_placeholders ) )";
-			$params           = array_merge( $params, $tags );
+			$taxonomies[] = 'product_tag';
 		}
 
-		if ( empty( $clauses ) ) {
+		if ( empty( $taxonomies ) ) {
 			return $ids;
 		}
 
-		$where = implode( ' OR ', $clauses );
-		$query = "SELECT DISTINCT tr.object_id
-				  FROM {$wpdb->term_relationships} tr
-				  INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
-				  WHERE tr.object_id IN ( $placeholders ) AND ( $where )";
+		$terms = wp_get_object_terms(
+			$product_id_list,
+			$taxonomies,
+			array( 'fields' => 'all_with_object_id' )
+		);
+		if ( is_wp_error( $terms ) || ! is_array( $terms ) ) {
+			return array();
+		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$matching_products = $wpdb->get_col( $wpdb->prepare( $query, array_merge( $product_id_list, $params ) ) );
-		$matching_products = array_map( 'absint', (array) $matching_products );
-		$matching_products = array_flip( $matching_products );
+		$matching_products = array();
+		foreach ( $terms as $term ) {
+			$term_id        = absint( $term->term_id );
+			$taxonomy_match = ( 'product_cat' === $term->taxonomy && in_array( $term_id, $categories, true ) )
+				|| ( 'product_tag' === $term->taxonomy && in_array( $term_id, $tags, true ) );
+			if ( $taxonomy_match && isset( $term->object_id ) ) {
+				$matching_products[ absint( $term->object_id ) ] = true;
+			}
+		}
 
 		$filtered = array();
 		foreach ( $ids as $id ) {
@@ -491,6 +527,14 @@ class Action_Scheduler_Handler {
 		$rates       = $api_manager->get_rates();
 
 		if ( empty( $rates ) ) {
+			Logger::get_instance()->warning(
+				'Price sync batch skipped: no usable rates were returned.',
+				array(
+					'product_ids'  => array_map( 'absint', $product_ids ),
+					'trigger_type' => sanitize_key( $trigger_type ),
+					'reason'       => 'rates_unavailable',
+				)
+			);
 			return;
 		}
 
@@ -516,9 +560,9 @@ class Action_Scheduler_Handler {
 		/**
 		 * Fires after a chunk has been processed.
 		 *
-		 * @param array  $product_ids  Processed IDs.
-		 * @param int    $updated      How many were actually updated.
-		 * @param string $trigger_type Trigger type.
+	 * @param array  $product_ids  Processed IDs.
+	 * @param int    $updated      How many were actually updated.
+	 * @param string $trigger_type Trigger type.
 		 */
 		do_action( 'fps_chunk_processed', $product_ids, $updated, $trigger_type );
 	}
@@ -526,7 +570,7 @@ class Action_Scheduler_Handler {
 	/**
 	 * Manually trigger a full sync (for admin button).
 	 *
-	 * @param array $filters Optional. { product_cats: int[], product_tags: int[] }
+	 * @param array $filters Optional. { product_cats: int[], product_tags: int[] }.
 	 * @return int Number of scheduled/processed chunks.
 	 */
 	public static function trigger_manual_sync( array $filters = array() ): int {

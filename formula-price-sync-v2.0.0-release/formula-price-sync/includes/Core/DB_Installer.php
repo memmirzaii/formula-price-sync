@@ -42,15 +42,6 @@ class DB_Installer {
 	public static function install() {
 		self::create_tables();
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
-		// Auto-start 30-day trial for testing.
-		if ( ! get_option( \FormulaPriceSync\Licensing\Zhaket_Guard::STATUS_OPTION ) || 'valid' !== get_option( \FormulaPriceSync\Licensing\Zhaket_Guard::STATUS_OPTION ) ) {
-			\FormulaPriceSync\Licensing\Zhaket_Guard::start_trial();
-		}
-
-		// Ensure Action Scheduler tables exist if the library is available.
-		if ( function_exists( 'action_scheduler_register_post_type' ) ) {
-			// Action Scheduler is already bootstrapped by WooCommerce in most installs.
-		}
 
 		// Backfill missing lock meta so LEFT JOIN filter works consistently.
 		self::migrate_missing_lock_meta();

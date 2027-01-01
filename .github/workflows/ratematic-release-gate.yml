@@ -1,0 +1,181 @@
+name: RateMatic Release Gate
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  php-quality:
+    name: PHP 8.4 - PHPUnit and WPCS/PSR-12
+    runs-on: ubuntu-latest
+    outputs:
+      lint_outcome: ${{ steps.lint.outcome }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, xml, curl, gd
+          coverage: none
+          tools: composer
+      - name: Validate Composer manifest
+        working-directory: formula-price-sync-v2.0.0-release/formula-price-sync
+        run: composer validate --no-check-publish
+      - name: Install PHP dependencies
+        working-directory: formula-price-sync-v2.0.0-release/formula-price-sync
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Run PHPUnit
+        working-directory: formula-price-sync-v2.0.0-release/formula-price-sync
+        run: composer test
+      # Temporary remote-only exception: retain the lint failure and let E2E
+      # finish; the final gate still fails unless lint succeeds.
+      - name: Run lint (temporary non-blocking exception; result remains visible)
+        id: lint
+        continue-on-error: true
+        working-directory: formula-price-sync-v2.0.0-release/formula-price-sync
+        run: composer lint
+
+  wordpress-e2e:
+    name: WordPress 6.8 / PHP 8.4 - WooCommerce and Elementor E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, xml, curl, gd
+          coverage: none
+          tools: composer
+      - name: Install plugin Composer dependencies for the mounted source
+        working-directory: formula-price-sync-v2.0.0-release/formula-price-sync
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Install Playwright test dependencies
+        run: npm ci --prefix tests/e2e
+      - name: Install Chromium
+        run: npx --prefix tests/e2e playwright install --with-deps chromium
+      - name: Start WordPress Playground
+        run: |
+          npx --yes @wp-playground/cli@3.1.73 server \
+            --wp=6.8 --php=8.4 --port=9400 --login \
+            --site-url=http://127.0.0.1:9400 \
+            --blueprint="$GITHUB_WORKSPACE/tests/e2e/blueprint.json" \
+            --mount="$GITHUB_WORKSPACE/formula-price-sync-v2.0.0-release/formula-price-sync:/wordpress/wp-content/plugins/formula-price-sync" \
+            --verbosity=normal > "$RUNNER_TEMP/ratematic-playground.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/ratematic-playground.pid"
+          for attempt in $(seq 1 180); do
+            if grep -Fq 'Ready! WordPress is running' "$RUNNER_TEMP/ratematic-playground.log" \
+              && curl -sS -o /dev/null http://127.0.0.1:9400/wp-login.php; then
+              echo "WordPress Playground and its Blueprint are ready."
+              exit 0
+            fi
+            sleep 5
+          done
+          cat "$RUNNER_TEMP/ratematic-playground.log"
+          echo "WordPress Playground did not become ready." >&2
+          exit 1
+      - name: Run Playwright E2E
+        env:
+          RATEMATIC_WP_URL: http://127.0.0.1:9400
+          RATEMATIC_ADMIN_USER: admin
+          RATEMATIC_ADMIN_PASS: password
+        run: npm --prefix tests/e2e test
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ratematic-playwright-traces
+          path: tests/e2e/test-results/
+          if-no-files-found: ignore
+
+  package:
+    name: Build and validate installable ZIP (requires green lint)
+    runs-on: ubuntu-latest
+    needs: [ php-quality, wordpress-e2e ]
+    if: needs.php-quality.outputs.lint_outcome == 'success'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, xml, curl, gd
+          coverage: none
+          tools: composer
+      - name: Check approved Licensing removal
+        run: bash scripts/remove-licensing-check.sh
+      - name: Build release ZIP without overwriting an artifact
+        run: |
+          mkdir -p dist
+          RATEMATIC_RELEASE_OUTPUT="$PWD/dist/formula-price-sync-v1-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.zip" \
+            bash scripts/build-release-zip.sh
+      - name: Record artifact checksum and size
+        run: |
+          artifact=$(find dist -maxdepth 1 -name 'formula-price-sync-v1-*.zip' -type f -print -quit)
+          test -n "$artifact"
+          sha256sum "$artifact" | tee dist/SHA256SUMS.txt
+          stat -c '%n %s bytes' "$artifact" | tee dist/artifact-size.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright dependencies for archive smoke test
+        run: npm ci --prefix tests/e2e
+      - name: Install Chromium for archive smoke test
+        run: npx --prefix tests/e2e playwright install --with-deps chromium
+      - name: Start clean WordPress Playground
+        run: |
+          npx --yes @wp-playground/cli@3.1.73 server \
+            --wp=6.8 --php=8.4 --port=9401 --login \
+            --site-url=http://127.0.0.1:9401 \
+            --verbosity=normal > "$RUNNER_TEMP/ratematic-clean-playground.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/ratematic-clean-playground.pid"
+          for attempt in $(seq 1 180); do
+            if curl -sS -o /dev/null http://127.0.0.1:9401/wp-login.php; then
+              echo "Clean WordPress Playground is ready."
+              exit 0
+            fi
+            sleep 5
+          done
+          cat "$RUNNER_TEMP/ratematic-clean-playground.log"
+          echo "Clean WordPress Playground did not become ready." >&2
+          exit 1
+      - name: Install and activate the exact release ZIP in clean WordPress
+        env:
+          RATEMATIC_WP_URL: http://127.0.0.1:9401
+          RATEMATIC_ADMIN_USER: admin
+          RATEMATIC_ADMIN_PASS: password
+          RATEMATIC_RELEASE_ZIP: ${{ github.workspace }}/dist/formula-price-sync-v1-${{ github.run_id }}-${{ github.run_attempt }}.zip
+        run: npm --prefix tests/e2e test -- --grep='installs and activates the release ZIP on a clean WordPress site' --timeout=240000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ratematic-release-zip
+          path: |
+            dist/formula-price-sync-v1-*.zip
+            dist/SHA256SUMS.txt
+            dist/artifact-size.txt
+          if-no-files-found: error
+
+  final-gate:
+    name: Final release gate
+    if: always()
+    needs: [ php-quality, wordpress-e2e, package ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require passing quality, E2E, and release package
+        env:
+          PHP_QUALITY_RESULT: ${{ needs.php-quality.result }}
+          LINT_OUTCOME: ${{ needs.php-quality.outputs.lint_outcome }}
+          WORDPRESS_E2E_RESULT: ${{ needs.wordpress-e2e.result }}
+          PACKAGE_RESULT: ${{ needs.package.result }}
+        run: |
+          printf 'PHP quality job: %s; lint: %s; WordPress E2E: %s; package: %s\n' \
+            "$PHP_QUALITY_RESULT" "$LINT_OUTCOME" "$WORDPRESS_E2E_RESULT" "$PACKAGE_RESULT"
+          test "$PHP_QUALITY_RESULT" = success
+          test "$LINT_OUTCOME" = success
+          test "$WORDPRESS_E2E_RESULT" = success
+          test "$PACKAGE_RESULT" = success
